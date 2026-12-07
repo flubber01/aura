@@ -55,6 +55,13 @@ function faceSeed(id) {
 function castOf(project, sc) {
   return (project.cast || []).filter((c) => !(sc.cast || []).length || (sc.cast || []).includes(c.id));
 }
+// Kamera-Auflösung: globale Defaults + Preset (global/Szene) + manuelle Überschreibungen
+function camOf(project, sc, cfg) {
+  const base = Object.assign({}, project.camera || {});
+  const presetId = sc && sc.cameraPreset ? sc.cameraPreset : project.cameraPreset;
+  const preset = (cfg && cfg.camera_presets || []).find((p) => p.id === presetId);
+  return Object.assign(base, preset ? preset.camera : {}, (sc && sc.camera) || {});
+}
 function buildPrompt(sc, project, cfg) {
   const vibe = (cfg.vibes || []).find((v) => v.id === project.vibe);
   const style = styleOf(cfg, project.style && project.style.preset);
@@ -65,7 +72,7 @@ function buildPrompt(sc, project, cfg) {
   if (sc.when) parts.push('Zeit: ' + sc.when);
   if (vibe) parts.push(`Vibe: ${vibe.label} — ${vibe.hint}`);
   parts.push('Style: ' + style.label + (project.style && project.style.custom ? ' + ' + project.style.custom : ''));
-  const cam = Object.assign({}, project.camera || {}, sc.camera || {});
+  const cam = camOf(project, sc, cfg);
   parts.push('Kamera: ' + [cam.movement, cam.angle, cam.lens, cam.light].filter(Boolean).join(' '));
   castOf(project, sc).forEach((c) => {
     parts.push(`CAST ${c.name} [FACE LOCK seed=${c.faceSeed || faceSeed(c.id)}]` +
@@ -181,7 +188,7 @@ function generatePics(project, filesDir, cfg, opts) {
     sc.n = i + 1;
     sc._brand = (cfg && cfg.branding) || 'AURA 2.0';
     sc._captions = burn;
-    const cam = Object.assign({}, project.camera || {}, sc.camera || {});
+    const cam = camOf(project, sc, cfg);
     sc.prompt = buildPrompt(sc, project, cfg);
     const names = castOf(project, sc).map((c) => `${c.name} [LOCK ${c.faceSeed || faceSeed(c.id)}]`);
     sc.castLine = names.length ? 'CAST: ' + names.join(' · ') : '';
@@ -240,7 +247,7 @@ function buildVideo(project, filesDir, cfg) {
       effects: [...(s.effect ? [s.effect] : []), ...fxGlobal],
       cast: s.cast || [],
       prompt: s.prompt || '',
-      camera: Object.assign({}, project.camera || {}, s.camera || {}),
+      camera: camOf(project, s, cfg),
       what: s.what || '', where: s.where || '', when: s.when || '', look: s.look || '',
       lipsync: (s.lipsync && s.lipsync.text) || ''
     };

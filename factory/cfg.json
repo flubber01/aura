@@ -161,6 +161,24 @@
       "silhouett"
     ]
   },
+  "camera_presets": [
+    { "id": "cine-slow", "label": "🎬 Cinematic Slow Push", "desc": "Langsame Annäherung, dramatisch, erzählerisch", "camera": { "movement": "dolly", "angle": "eye-level", "lens": "50mm", "light": "golden-hour" } },
+    { "id": "action-handheld", "label": "💥 Action Handheld", "desc": "Rohe Energie, Kampf/Verfolgung, mitten drin", "camera": { "movement": "handheld", "angle": "low", "lens": "24mm", "light": "hart" } },
+    { "id": "doku", "label": "🎥 Doku-Beobachtung", "desc": "Ruhig, dokumentarisch, natürlich", "camera": { "movement": "tracking", "angle": "eye-level", "lens": "35mm", "light": "nacht" } },
+    { "id": "rap-360", "label": "🎤 Rap Performance 360", "desc": "Artist umkreisen, dominant, Bühne", "camera": { "movement": "orbit", "angle": "low", "lens": "35mm", "light": "neon" } },
+    { "id": "mv-energie", "label": "⚡ Musikvideo-Energie", "desc": "Schnelle Bewegung, schräge Winkel, Beat", "camera": { "movement": "whip-pan", "angle": "dutch", "lens": "24mm", "light": "neon" } },
+    { "id": "trailer-epic", "label": "🍿 Trailer-Epos", "desc": "Spannungsaufbau, Gegenlicht, episch", "camera": { "movement": "push-in", "angle": "low", "lens": "35mm", "light": "gegenlicht" } },
+    { "id": "krimi-noir", "label": "🕵 Krimi / Noir", "desc": "Schatten, Verfolgung, Unbehagen", "camera": { "movement": "vertigo", "angle": "dutch", "lens": "50mm", "light": "nacht" } },
+    { "id": "interview", "label": "🎙 Interview", "desc": "Ruhig, Fokus auf Person, weiches Licht", "camera": { "movement": "statisch", "angle": "eye-level", "lens": "85mm", "light": "softbox" } },
+    { "id": "vlog", "label": "🤳 Vlog / Selfie", "desc": "Nah, persönlich, direkt", "camera": { "movement": "handheld", "angle": "front", "lens": "24mm", "light": "golden-hour" } },
+    { "id": "drohne", "label": "🚁 Drohnen-Pass", "desc": "Überblick, Weite, Landschaft", "camera": { "movement": "aerial", "angle": "high", "lens": "18mm", "light": "golden-hour" } },
+    { "id": "timelapse", "label": "⏳ Time-Lapse", "desc": "Zeit vergeht, Wolken, Stadt", "camera": { "movement": "time-lapse", "angle": "high", "lens": "24mm", "light": "blau" } },
+    { "id": "slowmo-drama", "label": "🌒 Slow-Mo-Drama", "desc": "Erhaben, Gegenlicht, gefühlte Zeit", "camera": { "movement": "crane", "angle": "low", "lens": "85mm", "light": "gegenlicht" } },
+    { "id": "werbe", "label": "✨ Werbe-Glanz", "desc": "Produkt, glänzend, perfekt ausgeleuchtet", "camera": { "movement": "orbit", "angle": "eye-level", "lens": "50mm", "light": "studio" } },
+    { "id": "horror", "label": "👻 Horror Found-Footage", "desc": "Unruhig, echt, unvorhersehbar", "camera": { "movement": "handheld", "angle": "POV", "lens": "18mm", "light": "nacht" } },
+    { "id": "news", "label": "📰 News-Studio", "desc": "Seriös, klar, statisch", "camera": { "movement": "statisch", "angle": "eye-level", "lens": "50mm", "light": "studio" } },
+    { "id": "sport", "label": "🏟 Sport-Kampf", "desc": "Action aus der Distanz, tele, hart", "camera": { "movement": "tracking", "angle": "low", "lens": "200mm", "light": "hart" } }
+  ],
   "transitions": [
     {
       "id": "crossfade",

@@ -86,6 +86,7 @@ async function loadCfg() {
   fill($('#camAngle'), c.camera.angle);
   fill($('#camLens'), c.camera.lens);
   fill($('#camLight'), c.camera.light);
+  $('#camPresetSel').innerHTML = '<option value="">— einzelne Werte —</option>' + (c.camera_presets || []).map((p) => `<option value="${p.id}">${p.label}</option>`).join('');
   $('#transDefault').innerHTML = c.transitions.map((t) => `<option value="${t.id}">${t.label}</option>`).join('');
   $('#formatSel').innerHTML = (c.formats || []).map((f) => `<option value="${f.id}">${f.label} — ${f.ratio}</option>`).join('');
   $('#postingEndpoints').innerHTML = Object.entries(c.posting || {}).map(([k, v]) =>
@@ -199,6 +200,16 @@ function renderCamera() {
   $('#camAngle').value = cam.angle || 'eye-level';
   $('#camLens').value = cam.lens || '35mm';
   $('#camLight').value = cam.light || 'golden-hour';
+  const pid = state.project.cameraPreset || '';
+  $('#camPresetSel').value = pid;
+  const preset = (state.cfg.camera_presets || []).find((p) => p.id === pid);
+  $('#camPresetInfo').textContent = preset ? preset.desc : 'Werte einzeln einstellbar — oder Preset wählen.';
+}
+function effCam(sc) {
+  const base = Object.assign({}, state.project.camera || {});
+  const pid = (sc && sc.cameraPreset) || state.project.cameraPreset;
+  const preset = (state.cfg.camera_presets || []).find((p) => p.id === pid);
+  return Object.assign(base, preset ? preset.camera : {}, (sc && sc.camera) || {});
 }
 function renderSchnitt() {
   $('#transDefault').value = state.project.transitionDefault || 'crossfade';
@@ -244,6 +255,7 @@ function sceneCard(sc, i) {
   const auto = !sc.photoCount || sc.photoCount === 0;
   const pc = sc.photoCount || ((sc.duration || 1) >= (state.cfg.scene_sec.long_at || 15) ? 3 : 2);
   const cams = state.cfg.camera;
+  const ecam = effCam(sc);
   const opt = (arr, v) => arr.map((x) => `<option value="${x}"${x === v ? ' selected' : ''}>${x}</option>`).join('');
   const pics = (sc.pics || []).map((p) => `<img src="${fileUrl('pics/' + p)}" data-pic="${p}" title="klicken zum Öffnen">`).join('');
   const picsB = (sc.picsB || []).map((p) => `<img class="bvar" src="${fileUrl('picsB/' + p)}" title="Variante B">`).join('');
@@ -271,11 +283,17 @@ function sceneCard(sc, i) {
     <label>Wo <input data-field="where" value="${attr(sc.where)}" placeholder="Ort, Kulisse…"></label>
     <label>Wie die Szene aussehen soll <input data-field="look" value="${attr(sc.look)}" placeholder="Bildsprache, Stimmung…"></label>
   </div>
+  <label style="margin-top:8px">Kamera-Preset (überschreibt Global)
+    <select data-field="camPreset">
+      <option value="">(Global${state.project.cameraPreset ? ' — ' + attr(((state.cfg.camera_presets || []).find((p) => p.id === state.project.cameraPreset) || {}).label || '') : ''})</option>
+      ${(state.cfg.camera_presets || []).map((p) => `<option value="${p.id}"${sc.cameraPreset === p.id ? ' selected' : ''}>${p.label}</option>`).join('')}
+    </select>
+  </label>
   <div class="scene-cams">
-    <label>Kamera-Bewegung<select data-field="cam.movement">${opt(cams.movement, (sc.camera || {}).movement || state.project.camera.movement)}</select></label>
-    <label>Winkel<select data-field="cam.angle">${opt(cams.angle, (sc.camera || {}).angle || state.project.camera.angle)}</select></label>
-    <label>Objektiv<select data-field="cam.lens">${opt(cams.lens, (sc.camera || {}).lens || state.project.camera.lens)}</select></label>
-    <label>Licht<select data-field="cam.light">${opt(cams.light, (sc.camera || {}).light || state.project.camera.light)}</select></label>
+    <label>Kamera-Bewegung<select data-field="cam.movement">${opt(cams.movement, ecam.movement)}</select></label>
+    <label>Winkel<select data-field="cam.angle">${opt(cams.angle, ecam.angle)}</select></label>
+    <label>Objektiv<select data-field="cam.lens">${opt(cams.lens, ecam.lens)}</select></label>
+    <label>Licht<select data-field="cam.light">${opt(cams.light, ecam.light)}</select></label>
   </div>
   <div class="scene-cams" style="grid-template-columns:1fr 1fr">
     <label>Übergang (in diese Szene)<select data-field="transition">${transOpt(sc.transition || 'crossfade')}</select></label>
@@ -980,15 +998,24 @@ function parseTextToScenes(raw, defaultSec) {
         else if (k === 'look') o.look = v;
         else if (k === 'dauer') o.duration = Math.max(1, Math.min(15, parseInt(v, 10) || defaultSec));
         else if (k === 'kamera') {
-          const toks = v.toLowerCase().split(/[\s,/]+/).filter(Boolean);
-          const c = state.cfg.camera;
-          const lo = (arr) => arr.map((x) => x.toLowerCase());
-          toks.forEach((t) => {
-            if (lo(c.movement).includes(t)) o.camera.movement = t;
-            else if (lo(c.angle).includes(t)) o.camera.angle = t;
-            else if (lo(c.lens).includes(t)) o.camera.lens = t;
-            else if (lo(c.light).includes(t)) o.camera.light = t;
-          });
+          const vlow = v.toLowerCase();
+          const preset = (state.cfg.camera_presets || []).find((x) =>
+            vlow.includes(x.id) || vlow.includes(x.label.toLowerCase().replace(/[^a-z0-9äöüß ]/g, ''))
+          );
+          if (preset) {
+            o.cameraPreset = preset.id;
+            o.camera = Object.assign({}, preset.camera);
+          } else {
+            const toks = vlow.split(/[\s,/]+/).filter(Boolean);
+            const c = state.cfg.camera;
+            const lo = (arr) => arr.map((x) => x.toLowerCase());
+            toks.forEach((t) => {
+              if (lo(c.movement).includes(t)) o.camera.movement = t;
+              else if (lo(c.angle).includes(t)) o.camera.angle = t;
+              else if (lo(c.lens).includes(t)) o.camera.lens = t;
+              else if (lo(c.light).includes(t)) o.camera.light = t;
+            });
+          }
         } else if (k === 'effekt') {
           const known = state.cfg.effects.map((e) => e.id);
           const hit = v.toLowerCase().split(/[\s,/]+/).find((i) => known.includes(i));
@@ -1070,10 +1097,17 @@ function bindSceneEvents() {
     } else if (f === 'photoCount') {
       sc.photoCount = parseInt(e.target.value, 10) || 0;
       renderScenes();
+    } else if (f === 'camPreset') {
+      sc.cameraPreset = e.target.value;
+      const preset = (state.cfg.camera_presets || []).find((x) => x.id === e.target.value);
+      sc.camera = preset ? Object.assign({}, preset.camera) : {};
+      touch();
+      renderScenes();
     } else if (f.includes('.')) {
       const [a, b] = f.split('.');
       sc[a] = sc[a] || {};
       sc[a][b] = e.target.value;
+      if (a === 'camera') sc.cameraPreset = '';
     } else {
       sc[f] = e.target.value;
     }
@@ -1457,7 +1491,20 @@ function bind() {
   $('#resSel').addEventListener('change', (e) => { state.project.style.resolution = e.target.value; touch(); });
   $('#fpsSel').addEventListener('change', (e) => { state.project.style.fps = parseInt(e.target.value, 10); touch(); });
 
-  const camBind = (sel, key) => $(sel).addEventListener('change', (e) => { state.project.camera[key] = e.target.value; touch(); });
+  const camBind = (sel, key) => $(sel).addEventListener('change', (e) => {
+    state.project.camera[key] = e.target.value;
+    state.project.cameraPreset = '';
+    touch();
+    renderCamera();
+  });
+  $('#camPresetSel').addEventListener('change', (e) => {
+    const pid = e.target.value;
+    state.project.cameraPreset = pid;
+    const preset = (state.cfg.camera_presets || []).find((x) => x.id === pid);
+    if (preset) state.project.camera = Object.assign({}, state.project.camera, preset.camera);
+    touch();
+    renderCamera();
+  });
   camBind('#camMovement', 'movement');
   camBind('#camAngle', 'angle');
   camBind('#camLens', 'lens');
