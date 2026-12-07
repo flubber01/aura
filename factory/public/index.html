@@ -93,6 +93,25 @@
     </div>
 
     <div class="panel">
+      <h3>🎬 Schnitt — Übergänge, Effekte & Fade</h3>
+      <label>Standard-Übergang (neue Szenen)
+        <select id="transDefault"></select>
+      </label>
+      <div class="mini" style="margin:8px 0 4px">Effekt-Look — gilt für den ganzen Film</div>
+      <div class="chips" id="fxChips"></div>
+      <div class="field-row">
+        <label>Fade-In (s) <input id="fadeIn" type="number" min="0" max="10" step="0.1" value="1.2"></label>
+        <label>Fade-Out (s) <input id="fadeOut" type="number" min="0" max="15" step="0.1" value="2.5"></label>
+      </div>
+      <label>Fade-Farbe
+        <select id="fadeColor">
+          <option value="#000000">Schwarz</option>
+          <option value="#ffffff">Weiß</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="panel">
       <h3>🔌 Provider / API-Endpoints <small>(Platzhalter — Links eintragen)</small></h3>
       <label>Whisper / whisperflow <input id="epWhisper" placeholder="https://…  (Transkript)"></label>
       <label>Eigene Stimme / TTS <input id="epVoice" placeholder="https://…  (Stimme einspeisen)"></label>
@@ -139,12 +158,28 @@
     </div>
 
     <div class="panel">
-      <h3>2 · Szenen — Clips von <b>1–15 s</b> <span id="totalInfo" class="mini"></span></h3>
-      <p class="hint">Klick auf <b>+ Szene</b> → das nächste Feld erscheint. 30 Klicks = High-End-Long-Video.
+      <h3>2a · 📝 Szenen aus reiner Textdatei <small>(Text → Bilder → Video)</small></h3>
+      <p class="hint">Reine <b>.txt</b> hochladen oder Text einfügen — jede Beschreibung wird zur Szene (1–15 s).
+        Danach <b>GENERATE PICS</b> (Text→Bild) und <b>GENERATE LONG VIDEO</b> (Bild→Video).</p>
+      <textarea id="textImport" rows="4" placeholder="Oder Text hier einfügen…&#10;&#10;Strukturiert möglich (Absätze = Szenen):&#10;Was: Held läuft durch Neonstadt&#10;Wann: Nacht&#10;Wo: Downtown&#10;Look: cyberpunk, Regen&#10;Dauer: 8&#10;Kamera: dolly low 35mm neon&#10;Effekt: filmkorn&#10;Übergang: dissolve"></textarea>
+      <div class="row">
+        <button id="btnTxtUpload" class="ghost">📄 .txt-Datei hochladen</button>
+        <input type="file" id="txtInput" accept=".txt,text/plain" hidden>
+        <label class="mini">Sek./Szene <input id="secPerScene" type="number" min="1" max="15" value="6" style="width:70px"></label>
+        <button id="btnTextToScenes" class="primary">Szenen aus Text erzeugen</button>
+        <button id="btnTxtReplace" class="ghost">alle ersetzen</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>2b · Szenen — Clips von <b>1–15 s</b> <span id="totalInfo" class="mini"></span></h3>
+      <p class="hint">Klick auf <b>+ Szene</b> → das nächste Feld erscheint. <b>Keine Grenze</b> — auch 100 × 15 s, wenn Drehbuch und Settings stimmen.
         Pro Szene <b>2 Fotos</b>, ab <b>15 s automatisch 3 Fotos</b> für bessere Verarbeitung in die Videoszene.</p>
       <div class="row">
         <button id="btnAddScene" class="primary big">+ Szene</button>
         <button id="btnAdd10" class="ghost">+10 Szenen</button>
+        <input id="addCount" type="number" min="1" max="500" value="30" style="width:80px" title="Anzahl">
+        <button id="btnAddN" class="ghost">× Szenen hinzufügen</button>
         <button id="btnPlan3" class="ghost">3-Min-Plan (30 × 6 s)</button>
       </div>
       <div id="sceneList"></div>
@@ -160,6 +195,12 @@
       <div id="playerBox" hidden>
         <div id="playerWrap">
           <div id="player"></div>
+          <div id="fxGrain"></div>
+          <div id="fxLeak"></div>
+          <div id="fxVignette"></div>
+          <div id="fxLetterbox"><div class="bar top"></div><div class="bar bot"></div></div>
+          <div id="fxFlash"></div>
+          <div id="fxFade"></div>
           <div id="sceneLabel"></div>
         </div>
         <div id="timeline"><div id="tlProgress"></div></div>

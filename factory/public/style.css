@@ -217,3 +217,24 @@ main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   .scene-grid { grid-template-columns: 1fr; }
   .scene-cams { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* FX-Overlays im Player */
+#fxGrain, #fxVignette, #fxLeak, #fxFlash, #fxFade {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+}
+#fxGrain {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='0.6'/></svg>");
+  mix-blend-mode: overlay;
+}
+#fxVignette { background: radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,.6) 100%); }
+#fxLeak {
+  background: linear-gradient(75deg, rgba(255,120,40,.4), transparent 42%, rgba(255,40,120,.32));
+  mix-blend-mode: screen;
+}
+#fxLetterbox { opacity: 0; }
+#fxLetterbox .bar { position: absolute; left: 0; right: 0; height: 8.5%; background: #000; }
+#fxLetterbox .bar.top { top: 0; }
+#fxLetterbox .bar.bot { bottom: 0; }
+#fxFlash { z-index: 29; }
+#fxFade { z-index: 30; }
+#sceneLabel { z-index: 31; }

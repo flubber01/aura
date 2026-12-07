@@ -17,12 +17,20 @@ node factory/server.js        # http://localhost:8787
   - **Drehbuch** (was/wann/wo passiert, wie die Szene aussehen soll)
   - **Referenzen**: bis **20 Dateien** (Fotos, Audio, andere Files)
 - **Szenen-Builder**: pro Szene 1–15 Sekunden. Klick auf **+ Szene** → nächstes Feld erscheint.
-  30 Klicks = High-End-Long-Video (z. B. 30 × 6 s = 3 Minuten).
+  **Keine Grenze** — auch 100 × 15 s, wenn Drehbuch und Settings stimmen (Bulk: „× Szenen hinzufügen").
   Pro Szene **2 Fotos** — **ab 15 s automatisch 3 Fotos** (bessere Verarbeitung in die Videoszene).
+- **Text → Bilder → Video**: reine **.txt-Datei** hochladen (oder Text einfügen) → Szenen automatisch
+  (Absätze = Szenen, oder strukturiert: `Was:`/`Wann:`/`Wo:`/`Look:`/`Dauer:`/`Kamera:`/`Effekt:`/`Übergang:`)
+  → GENERATE PICS (Text→Bild) → GENERATE LONG VIDEO (Bild→Video).
+- **Profi-Schnitt**: **10 Übergänge** pro Szenengrenze (Nahtlos, Dissolve, Fade schwarz/weiß, Zoom,
+  Slide, Lichtblitz, Wipe, Glitch-Cut, harter Cut) · **12 Effekte** (Filmkorn, Letterbox 2.39:1, Vignette,
+  Bokeh, Bloom, Chromatic Aberration, Glitch, Kamerawackeln, Light Leak, Zeitlupe, Speed-Ramp, Überbelichtet)
+  pro Szene + globaler Film-Look · **perfektes Fade-In/Fade-Out** (smoothstep, Dauer + Farbe frei).
 - **2 Buttons**:
   1. **GENERATE PICS** — das System entwickelt die Fotos anhand der Vorlagen (2–3 pro Szene)
   2. **GENERATE LONG VIDEO** — wenn alle Fotos fertig sind: ohne weitere Änderungen werden die
-     1–15 s Clips **nahtlos hintereinandergefügt** und zum High-End-Produkt (Manifest + Storyboard + Export-Skript).
+     1–15 s Clips **nahtlos hintereinandergefügt** (mit Übergängen + Fade) und zum High-End-Produkt
+     (Manifest + Storyboard + render.sh mit kompletter ffmpeg-xfade-Kette).
 - **Config-Leiste**: Style (Ultra Realistisch, Cyberpunk, Cinematic, Anime, Noir …) + freier Style-Zusatz.
 - **Kamera-Spalte**: Bewegung, Winkel, Objektiv, Licht — global und pro Szene überschreibbar.
 - **Lipsync**: Text bereitstellen (News ODER Musikvideo), Audio hochladen + analysieren lassen.

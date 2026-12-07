@@ -43,7 +43,6 @@ function makePicSVG(scene, idx, style, cam, w, h) {
   const sunY = Math.round(horizon - h * (0.05 + 0.2 * r()));
   const sunR = Math.round(h * (0.06 + 0.1 * r()));
 
-  // far mountain / skyline layer
   let farPts = [];
   let x = -80;
   while (x < w + 80) {
@@ -53,7 +52,6 @@ function makePicSVG(scene, idx, style, cam, w, h) {
   }
   const farPoly = farPts.map(([px, py, tx, ty]) => `${px},${py} ${px},${ty} ${tx},${ty + Math.round(20 * r())} ${tx},${py}`).join(' ');
 
-  // near city towers
   let towers = '';
   if (r() > 0.42) {
     let tx2 = -40;
@@ -68,19 +66,21 @@ function makePicSVG(scene, idx, style, cam, w, h) {
     }
   }
 
-  // light rays
   let rays = '';
   for (let i = 0; i < 4; i++) {
     const spread = Math.round(60 + 160 * r());
     rays += `<polygon points="${sunX},${sunY} ${sunX - spread},${h} ${sunX + spread * 0.6},${h}" fill="${c3}" opacity="${0.04 + 0.05 * r()}"/>`;
   }
 
-  // photo variants
   let tf = '';
   if (idx === 1) tf = `translate(${Math.round(w * 0.12 * (r() - 0.5))},${Math.round(h * 0.06)}) scale(1.32)`;
   else if (idx === 2) tf = `rotate(${(-5 + 3 * r()).toFixed(1)} ${w / 2} ${h / 2}) scale(1.12)`;
 
   const camLine = [cam.movement, cam.angle, cam.lens, cam.light].filter(Boolean).join(' · ');
+  const fxBits = [];
+  if (scene.effect) fxBits.push(scene.effect);
+  if (scene.transition) fxBits.push('→ ' + scene.transition);
+  const fxLine = fxBits.length ? 'FX: ' + fxBits.join(' · ') : '';
   const look = scene.look || scene.what || '';
   const where = [scene.where, scene.when].filter(Boolean).join(' · ');
 
@@ -107,11 +107,12 @@ ${towers}
 <text x="${w - 28}" y="52" text-anchor="end" fill="#cfd6e4" font-family="Arial, sans-serif" font-size="20">${esc(camLine)}</text>
 <text x="28" y="${h - 26}" fill="#ffffff" font-family="Arial, sans-serif" font-size="26">${esc(where)}</text>
 <text x="28" y="${h - 58}" fill="#e8eefc" font-family="Arial, sans-serif" font-size="22" opacity="0.9">${esc(String(look).slice(0, 90))}</text>
+<text x="${w - 28}" y="${h - 52}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="18" opacity="0.75">${esc(fxLine)}</text>
 <text x="${w - 28}" y="${h - 26}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" opacity="0.85">${esc(ROLES[idx] || ('PHOTO ' + (idx + 1)))} · ${idx + 1}/${photoCount(scene, { scene_sec: { photos: 2 } })}</text>
 </svg>`;
 }
 
-// ---- pic generation ----
+// ---- pic generation (Text→Bild) ----
 function generatePics(project, filesDir, cfg) {
   const styleBase = styleOf(cfg, project.style && project.style.preset);
   const style = Object.assign({}, styleBase, {
@@ -144,7 +145,7 @@ function generatePics(project, filesDir, cfg) {
   return { made };
 }
 
-// ---- long video: EDL + manifest + portable storyboard ----
+// ---- long video (Bild→Video): EDL + manifest + portable storyboard + export script ----
 function buildVideo(project, filesDir, cfg) {
   const scenes = project.scenes || [];
   if (!scenes.length) throw new Error('Keine Szenen da — erst Szenen anlegen');
@@ -152,6 +153,7 @@ function buildVideo(project, filesDir, cfg) {
   if (missing) throw new Error('Erst „GENERATE PICS" drücken — Fotos fehlen noch');
 
   const total = scenes.reduce((a, s) => a + (s.duration || 0), 0);
+  const fxGlobal = project.fxGlobal || [];
   let t = 0;
   const edl = scenes.map((s, i) => {
     const dur = s.duration || 1;
@@ -164,6 +166,8 @@ function buildVideo(project, filesDir, cfg) {
       duration: dur,
       pics: s.pics,
       per_photo: +per.toFixed(2),
+      transition: s.transition || (i === 0 ? 'cut' : 'crossfade'),
+      effects: [...(s.effect ? [s.effect] : []), ...fxGlobal],
       camera: Object.assign({}, project.camera || {}, s.camera || {}),
       what: s.what || '', where: s.where || '', when: s.when || '', look: s.look || '',
       lipsync: (s.lipsync && s.lipsync.text) || ''
@@ -179,6 +183,8 @@ function buildVideo(project, filesDir, cfg) {
     fps: (project.style && project.style.fps) || 24,
     resolution: (project.style && project.style.resolution) || '1280x720',
     total_duration: +total.toFixed(2),
+    fade: project.fade || { in: 1.2, out: 2.5, color: '#000000' },
+    fx_global: fxGlobal,
     scenes: edl
   };
   fs.writeFileSync(path.join(filesDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
@@ -194,8 +200,8 @@ function buildVideo(project, filesDir, cfg) {
 
 function storyboardHTML(project, m) {
   const scenes = m.scenes.map((s) => `
-<div class="sc" data-start="${s.start}" data-end="${s.end}">
-  <h2>Szene ${s.scene} · ${s.duration}s <small>${s.start}s – ${s.end}s</small></h2>
+<div class="sc">
+  <h2>Szene ${s.scene} · ${s.duration}s <small>${s.start}s – ${s.end}s · Übergang: ${esc(s.transition)}${s.effects.length ? ' · FX: ' + esc(s.effects.join(', ')) : ''}</small></h2>
   <div class="pics">${s.pics.map((p, i) => `<figure><img src="pics/${p}" alt=""><figcaption>${i + 1}/${s.pics.length}</figcaption></figure>`).join('')}</div>
   <p class="txt">${s.what || ''} ${s.where ? '· ' + s.where : ''} ${s.when ? '· ' + s.when : ''}</p>
   <p class="cam">${[s.camera.movement, s.camera.angle, s.camera.lens, s.camera.light].join(' · ')}</p>
@@ -210,35 +216,91 @@ figcaption{text-align:center;opacity:.7;font-size:12px}
 .meta{opacity:.7;font-size:14px}
 </style></head><body>
 <h1>${m.name}</h1>
-<p class="meta">Style: ${m.style ? m.style.preset : ''} · ${m.resolution} · ${m.fps} fps · Laufzeit ${m.total_duration}s</p>
+<p class="meta">Style: ${m.style ? m.style.preset : ''} · ${m.resolution} · ${m.fps} fps · Laufzeit ${m.total_duration}s · Fade-In ${m.fade ? m.fade.in : 0}s · Fade-Out ${m.fade ? m.fade.out : 0}s (${m.fade ? m.fade.color : '#000'})</p>
 ${scenes}
 </body></html>`;
 }
 
+// ffmpeg xfade mapping (Übergang → filter + Dauer)
+const XFADE = {
+  cut: ['fade', '0.05'],
+  crossfade: ['fade', '0.5'],
+  dissolve: ['dissolve', '1'],
+  'fade-black': ['fadeblack', '0.8'],
+  'fade-white': ['fadewhite', '0.8'],
+  zoom: ['zoomin', '0.7'],
+  slide: ['slideleft', '0.6'],
+  flash: ['fadewhite', '0.35'],
+  wipe: ['wipeleft', '0.6'],
+  glitch: ['pixelize', '0.5']
+};
+
 function renderScript(m) {
+  // clips in timeline order; trans = Übergang in diesen Clip
+  const clips = [];
+  m.scenes.forEach((s, si) => {
+    s.pics.forEach((p, i) => {
+      clips.push({
+        stem: `${s.id}_${i + 1}`,
+        svg: `pics/${p}`,
+        dur: +(s.duration / s.pics.length).toFixed(2),
+        trans: i === 0 ? (si === 0 ? 'cut' : (s.transition || 'crossfade')) : 'crossfade'
+      });
+    });
+  });
+
+  const w = String(m.resolution).split('x')[0];
+  const h = String(m.resolution).split('x')[1];
+  const fps = m.fps || 24;
   const lines = [
     '#!/bin/bash',
-    '# AURA 2.0 · Video-Export-Skript (EDL → Film)',
-    '# Voraussetzung: ffmpeg + ein Raster-Konverter für SVG (z.B. rsvg-convert/ImageMagick)',
-    '# Nahtlose Kette: jeder 1–15s Clip wird gerendert und lückenlos hintereinandergefügt.',
+    '# AURA 2.0 · Video-Export (Bild→Video) — nahtlose Kette mit Übergängen + perfektem Fade-Out',
+    '# Voraussetzung: ffmpeg + rsvg-convert (SVG→PNG)',
     'set -e',
     'cd "$(dirname "$0")"',
     'mkdir -p out',
     ''
   ];
-  m.scenes.forEach((s) => {
-    s.pics.forEach((p, i) => {
-      const dur = (s.duration / s.pics.length).toFixed(2);
-      lines.push(`# Szene ${s.scene} · Foto ${i + 1} (${dur}s)`);
-      lines.push(`rsvg-convert -w ${m.resolution.split('x')[0]} -h ${m.resolution.split('x')[1]} pics/${p} -o out/${s.id}_${i + 1}.png`);
-      lines.push(`ffmpeg -y -loop 1 -t ${dur} -i out/${s.id}_${i + 1}.png -r ${m.fps} -pix_fmt yuv420p out/${s.id}_${i + 1}.mp4`);
-    });
+  clips.forEach((c) => {
+    lines.push(`# ${c.stem} (${c.dur}s)`);
+    lines.push(`rsvg-convert -w ${w} -h ${h} ${c.svg} -o out/${c.stem}.png`);
+    lines.push(`ffmpeg -y -loop 1 -t ${c.dur} -r ${fps} -i out/${c.stem}.png -pix_fmt yuv420p out/${c.stem}.mp4`);
   });
+
+  // filter_complex chain with xfade
+  const fc = [];
+  let L = clips[0].dur;
+  let prev = '[0:v]';
+  for (let i = 1; i < clips.length; i++) {
+    const [tr, fd] = XFADE[clips[i].trans] || XFADE.crossfade;
+    const off = Math.max(0, +(L - parseFloat(fd)).toFixed(3));
+    const out = i === clips.length - 1 ? '[vx]' : `[v${i}]`;
+    fc.push(`${prev}[${i}:v]xfade=transition=${tr}:duration=${fd}:offset=${off}:fps=${fps}${out}`);
+    prev = out;
+    L = +(L + clips[i].dur - parseFloat(fd)).toFixed(3);
+  }
+  const fi = (m.fade && m.fade.in) || 0;
+  const fo = (m.fade && m.fade.out) || 0;
+  const vf = [];
+  if (fi > 0) vf.push(`fade=t=in:st=0:d=${fi}`);
+  if (fo > 0) vf.push(`fade=t=out:st=${Math.max(0, +(L - fo).toFixed(2))}:d=${fo}`);
+  vf.push('format=yuv420p');
+
+  const chain = clips.map((c, i) => `-i out/${c.stem}.mp4`).join(' ');
+  let mapLabel;
+  if (clips.length === 1) {
+    fc.push(`[0:v]${vf.join(',')}[out]`);
+    mapLabel = 'out';
+  } else if (vf.length) {
+    fc.push(`[vx]${vf.join(',')}[out]`);
+    mapLabel = 'out';
+  } else {
+    mapLabel = 'vx';
+  }
   lines.push('');
-  lines.push('# Nahtlose Zusammenfügung:');
-  lines.push(`printf "file 'out/%s'\\n" ${m.scenes.flatMap((s) => s.pics.map((p, i) => `${s.id}_${i + 1}.mp4`)).join(' ')} > out/concat.txt`);
-  lines.push("ffmpeg -y -f concat -safe 0 -i out/concat.txt -c copy out/film.mp4");
-  lines.push('echo "FERTIG: out/film.mp4"');
+  lines.push('# Nahtlose Kette: Übergänge + Fade-In/Fade-Out');
+  lines.push(`ffmpeg -y ${chain} -filter_complex "${fc.join(';')}" -map "[${mapLabel}]" out/film.mp4`);
+  lines.push('echo "FERTIG: out/film.mp4  ·  Laufzeit ca. ' + L + 's"');
   return lines.join('\n') + '\n';
 }
 

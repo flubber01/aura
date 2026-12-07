@@ -12,7 +12,7 @@ const state = {
   projects: [],
   project: null,
   saveTimer: null,
-  player: { segs: [], total: 0, t: 0, playing: false, last: -1, raf: 0 }
+  player: { segs: [], total: 0, t: 0, playing: false, last: -1, raf: 0, fade: null }
 };
 
 // ---------------- api ----------------
@@ -57,7 +57,7 @@ async function enterStudio() {
   await loadCfg();
   await loadProjects();
 }
-async function logout() {
+function logout() {
   localStorage.removeItem('aura2_token');
   location.reload();
 }
@@ -66,15 +66,13 @@ async function logout() {
 async function loadCfg() {
   state.cfg = await api('/cfg');
   const c = state.cfg;
-  // style chips
   $('#styleChips').innerHTML = c.styles.map((s) => `<button class="chip" data-style="${s.id}">${s.label}</button>`).join('');
-  // camera selects
   const fill = (sel, arr) => { sel.innerHTML = arr.map((v) => `<option value="${v}">${v}</option>`).join(''); };
   fill($('#camMovement'), c.camera.movement);
   fill($('#camAngle'), c.camera.angle);
   fill($('#camLens'), c.camera.lens);
   fill($('#camLight'), c.camera.light);
-  // provider endpoints
+  $('#transDefault').innerHTML = c.transitions.map((t) => `<option value="${t.id}">${t.label}</option>`).join('');
   $('#epWhisper').value = c.providers.whisper.endpoint || '';
   $('#epVoice').value = c.providers.voice.endpoint || '';
   $('#epLipsync').value = c.providers.lipsync.endpoint || '';
@@ -104,7 +102,6 @@ async function loadProjects() {
   sel.innerHTML = state.projects.map((p) =>
     `<option value="${p.id}">${p.name} · ${p.scenes} Szenen${p.videoDone ? ' · 🎬' : ''}</option>`
   ).join('') || '<option value="">— kein Projekt —</option>';
-
   const last = localStorage.getItem('aura2_last');
   if (state.projects.length === 0) {
     await newProject('Mein erstes Projekt');
@@ -147,6 +144,7 @@ function touch(immediate) {
 function renderAll() {
   renderStyle();
   renderCamera();
+  renderSchnitt();
   renderUploads();
   renderScenes();
   renderLipsync();
@@ -167,6 +165,17 @@ function renderCamera() {
   $('#camLens').value = cam.lens || '35mm';
   $('#camLight').value = cam.light || 'golden-hour';
 }
+function renderSchnitt() {
+  $('#transDefault').value = state.project.transitionDefault || 'crossfade';
+  const fx = state.project.fxGlobal || [];
+  $('#fxChips').innerHTML = (state.cfg.effects || []).map((e) =>
+    `<button class="chip${fx.includes(e.id) ? ' active' : ''}" data-fx="${e.id}">${e.label}</button>`
+  ).join('');
+  const f = state.project.fade || {};
+  $('#fadeIn').value = f.in != null ? f.in : 1.2;
+  $('#fadeOut').value = f.out != null ? f.out : 2.5;
+  $('#fadeColor').value = f.color || '#000000';
+}
 
 function renderUploads() {
   const up = state.project.uploads || { kulisse: [], refs: [], audio: [] };
@@ -183,6 +192,15 @@ function renderUploads() {
 }
 function refItem(e, ic, kind) {
   return `<div class="ref-item">${ic}<span class="nm" title="${e.name}">${e.name}</span><span class="x" data-unpin="${e.file}" data-kind="${kind}" title="entfernen">✕</span></div>`;
+}
+
+function transOpt(v) {
+  return (state.cfg.transitions || []).map((t) =>
+    `<option value="${t.id}"${t.id === v ? ' selected' : ''}>${t.label}</option>`).join('');
+}
+function fxOpt(v) {
+  return `<option value="">kein Effekt</option>` + (state.cfg.effects || []).map((e) =>
+    `<option value="${e.id}"${e.id === v ? ' selected' : ''}>${e.label}</option>`).join('');
 }
 
 function sceneCard(sc, i) {
@@ -221,6 +239,10 @@ function sceneCard(sc, i) {
     <label>Objektiv<select data-field="cam.lens">${opt(cams.lens, (sc.camera || {}).lens || state.project.camera.lens)}</select></label>
     <label>Licht<select data-field="cam.light">${opt(cams.light, (sc.camera || {}).light || state.project.camera.light)}</select></label>
   </div>
+  <div class="scene-cams" style="grid-template-columns:1fr 1fr">
+    <label>Übergang (in diese Szene)<select data-field="transition">${transOpt(sc.transition || 'crossfade')}</select></label>
+    <label>Effekt<select data-field="effect">${fxOpt(sc.effect || '')}</select></label>
+  </div>
   <label style="margin-top:10px">Lipsync-Text für diese Szene
     <input data-field="lipsync.text" value="${attr((sc.lipsync || {}).text)}" placeholder="Sprechertext dieser Szene (für News oder Musikvideo)…">
   </label>
@@ -239,7 +261,7 @@ function renderScenes() {
 function updateTotals() {
   const scenes = state.project.scenes || [];
   const total = scenes.reduce((a, s) => a + (parseInt(s.duration, 10) || 0), 0);
-  $('#totalInfo').textContent = `${scenes.length} Szenen · Gesamt ${fmt(total)} (${total}s)`;
+  $('#totalInfo').textContent = `${scenes.length} Szenen · Gesamt ${fmt(total)} (${total}s) — keine Grenze`;
 }
 function fmt(sec) {
   sec = Math.round(sec);
@@ -265,7 +287,7 @@ function renderProduction() {
     $('#storyboardLink').href = fileUrl('storyboard.html');
     $('#manifestLink').href = fileUrl('manifest.json');
     $('#renderLink').href = fileUrl('render.sh');
-    $('#prodStatus').textContent = `Film bereit: ${fmt(p.total)} · alles nahtlos hintereinander eingefügt.`;
+    $('#prodStatus').textContent = `Film bereit: ${fmt(p.total)} · Clips 1–15 s nahtlos verkettet, Fade-In/Out aktiv.`;
     $('#prodStatus').style.color = 'var(--ok)';
   }
 }
@@ -274,21 +296,23 @@ function renderProduction() {
 function newSceneId() {
   return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
+function emptyScene(duration) {
+  return {
+    id: newSceneId(),
+    duration: duration || 6,
+    what: '', when: '', where: '', look: '',
+    camera: {},
+    lipsync: { text: '' },
+    transition: state.project.transitionDefault || 'crossfade',
+    effect: '',
+    photoCount: 0,
+    pics: []
+  };
+}
 function addScene(n) {
-  for (let k = 0; k < (n || 1); k++) {
-    (state.project.scenes = state.project.scenes || []).push({
-      id: newSceneId(),
-      duration: 6,
-      what: '', when: '', where: '', look: '',
-      camera: {},
-      lipsync: { text: '' },
-      photoCount: 0,
-      pics: []
-    });
-  }
+  for (let k = 0; k < (n || 1); k++) (state.project.scenes = state.project.scenes || []).push(emptyScene(6));
   touch();
   renderScenes();
-  // easy: nächstes Feld erscheint → direkt fokussieren
   const cards = $$('#sceneList .scene-card');
   const last = cards[cards.length - 1];
   if (last) {
@@ -298,13 +322,99 @@ function addScene(n) {
   }
 }
 function plan3() {
-  // 30 × 6 s = 3 Minuten
   const scenes = state.project.scenes || [];
   const need = Math.max(0, 30 - scenes.length);
   if (need) addScene(need);
   (state.project.scenes || []).forEach((s) => { s.duration = 6; });
   touch();
   renderScenes();
+}
+
+// ---- Text → Szenen (reine Textdateien) ----
+function parseTextToScenes(raw, defaultSec) {
+  const text = String(raw || '').replace(/\r/g, '').trim();
+  if (!text) return [];
+  const structured = /(^|\n)\s*(Was|Wann|Wo|Look|Dauer|Kamera|Effekt|Übergang|Text|Lipsync)\s*:/im.test(text);
+  const scenes = [];
+  const mk = (o) => Object.assign(emptyScene(defaultSec), o);
+
+  if (structured) {
+    text.split(/\n\s*\n+/).forEach((b) => {
+      const o = { camera: {}, lipsync: { text: '' } };
+      b.split('\n').forEach((ln) => {
+        const m = ln.match(/^\s*(Was|Wann|Wo|Look|Dauer|Kamera|Effekt|Übergang|Text|Lipsync)\s*:\s*(.*)$/i);
+        if (!m) return;
+        const k = m[1].toLowerCase().replace('ü', 'u');
+        const v = m[2].trim();
+        if (k === 'was') o.what = v;
+        else if (k === 'wann') o.when = v;
+        else if (k === 'wo') o.where = v;
+        else if (k === 'look') o.look = v;
+        else if (k === 'dauer') o.duration = Math.max(1, Math.min(15, parseInt(v, 10) || defaultSec));
+        else if (k === 'kamera') {
+          const toks = v.toLowerCase().split(/[\s,/]+/).filter(Boolean);
+          const c = state.cfg.camera;
+          const lo = (arr) => arr.map((x) => x.toLowerCase());
+          toks.forEach((t) => {
+            if (lo(c.movement).includes(t)) o.camera.movement = t;
+            else if (lo(c.angle).includes(t)) o.camera.angle = t;
+            else if (lo(c.lens).includes(t)) o.camera.lens = t;
+            else if (lo(c.light).includes(t)) o.camera.light = t;
+          });
+        } else if (k === 'effekt') {
+          const known = state.cfg.effects.map((e) => e.id);
+          const hit = v.toLowerCase().split(/[\s,/]+/).find((i) => known.includes(i));
+          if (hit) o.effect = hit;
+        } else if (k === 'ubergang') {
+          const knownT = state.cfg.transitions.map((t) => t.id);
+          const hit = v.toLowerCase().split(/[\s,/]+/).find((i) => knownT.includes(i));
+          if (hit) o.transition = hit;
+        } else if (k === 'text' || k === 'lipsync') o.lipsync.text = v;
+      });
+      if (o.what || o.look || o.where || o.lipsync.text) scenes.push(mk(o));
+    });
+  }
+
+  if (!scenes.length) {
+    text.split(/\n\s*\n+/).map((p) => p.trim()).filter(Boolean).forEach((p) => {
+      const words = p.split(/\s+/).length;
+      const push = (txt, w) => scenes.push(mk({
+        duration: Math.max(1, Math.min(15, Math.round(w / 2.5) || defaultSec)),
+        what: txt.trim()
+      }));
+      if (words <= defaultSec * 3) {
+        push(p, words);
+      } else {
+        const sentences = p.match(/[^.!?]+[.!?]*/g) || [p];
+        const limit = Math.max(8, defaultSec * 2.5);
+        let cur = [], w = 0;
+        sentences.forEach((s) => {
+          const sw = s.trim().split(/\s+/).filter(Boolean).length;
+          if (w + sw > limit && cur.length) { push(cur.join(''), w); cur = []; w = 0; }
+          cur.push(s); w += sw;
+        });
+        if (cur.length) push(cur.join(''), w);
+      }
+    });
+  }
+  return scenes;
+}
+function textToScenes(replace) {
+  const raw = $('#textImport').value;
+  const sec = Math.max(1, Math.min(15, parseInt($('#secPerScene').value, 10) || 6));
+  const scenes = parseTextToScenes(raw, sec);
+  if (!scenes.length) {
+    $('#prodStatus').textContent = 'Kein Text da — zuerst Text einfügen oder .txt hochladen.';
+    $('#prodStatus').style.color = 'var(--err)';
+    return;
+  }
+  if (replace) state.project.scenes = scenes;
+  else state.project.scenes = (state.project.scenes || []).concat(scenes);
+  touch();
+  renderScenes();
+  $('#prodStatus').textContent = `${scenes.length} Szenen aus Text erzeugt (${replace ? 'ersetzt' : 'hinzugefügt'}) — jetzt GENERATE PICS → GENERATE LONG VIDEO.`;
+  $('#prodStatus').style.color = 'var(--ok)';
+  $('#sceneList').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // delegated scene inputs
@@ -319,10 +429,8 @@ function bindSceneEvents() {
     if (f === 'duration') {
       sc.duration = parseInt(e.target.value, 10);
       card.querySelector('.dur-out').textContent = sc.duration;
-      const auto = !sc.photoCount;
       const pc = sc.photoCount || (sc.duration >= (state.cfg.scene_sec.long_at || 15) ? 3 : 2);
       card.querySelector('.badge:not(.gold)').textContent = pc + ' Fotos';
-      if (auto) sc.photoCount = 0;
       updateTotals();
     } else if (f === 'photoCount') {
       sc.photoCount = parseInt(e.target.value, 10) || 0;
@@ -358,8 +466,7 @@ async function uploadFile(file, kind) {
       body: file,
       headers: { 'X-File-Name': encodeURIComponent(file.name) }
     });
-    const p = await api('/projects/' + state.project.id);
-    state.project = p;
+    state.project = await api('/projects/' + state.project.id);
     renderUploads();
     renderLipsync();
     $('#prodStatus').textContent = 'Upload fertig ✓';
@@ -373,8 +480,7 @@ function bindUploads() {
   const wire = (zone, input, kind, multi) => {
     zone.addEventListener('click', () => input.click());
     input.addEventListener('change', () => {
-      const files = Array.from(input.files || []);
-      files.slice(0, multi ? 20 : 1).forEach((f) => uploadFile(f, kind));
+      Array.from(input.files || []).slice(0, multi ? 20 : 1).forEach((f) => uploadFile(f, kind));
       input.value = '';
     });
     zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
@@ -398,11 +504,20 @@ function bindUploads() {
   $('#refsGrid').addEventListener('click', async (e) => {
     const f = e.target.dataset.unpin;
     if (!f) return;
-    const kind = e.target.dataset.kind;
-    const p = await api(`/projects/${state.project.id}/unpin`, { method: 'POST', body: { kind, file: f } });
+    const p = await api(`/projects/${state.project.id}/unpin`, { method: 'POST', body: { kind: e.target.dataset.kind, file: f } });
     state.project = p.project;
     renderUploads();
     renderLipsync();
+  });
+  // reine Textdatei → Textfeld
+  $('#btnTxtUpload').addEventListener('click', () => $('#txtInput').click());
+  $('#txtInput').addEventListener('change', () => {
+    const f = $('#txtInput').files && $('#txtInput').files[0];
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { $('#textImport').value = rd.result; };
+    rd.readAsText(f);
+    $('#txtInput').value = '';
   });
 }
 
@@ -410,14 +525,14 @@ function bindUploads() {
 async function genPics() {
   const btn = $('#btnGenPics');
   btn.disabled = true;
-  $('#prodStatus').textContent = 'Fotos werden entwickelt — 2 pro Szene, ab 15 s 3 …';
+  $('#prodStatus').textContent = 'Text→Bild: Fotos werden entwickelt — 2 pro Szene, ab 15 s 3 …';
   $('#prodStatus').style.color = 'var(--dim)';
   try {
     const r = await api(`/projects/${state.project.id}/generate-pics`, { method: 'POST' });
     state.project = r.project;
     renderScenes();
     touch(true);
-    $('#prodStatus').textContent = `${r.made} Fotos entwickelt ✓ (anhand Style „${state.project.style.preset}" + Vorlagen)`;
+    $('#prodStatus').textContent = `${r.made} Fotos entwickelt ✓ (Style „${state.project.style.preset}" + Vorlagen + Kamera)`;
     $('#prodStatus').style.color = 'var(--ok)';
   } catch (e) {
     $('#prodStatus').textContent = e.message;
@@ -428,7 +543,7 @@ async function genPics() {
 async function genVideo() {
   const btn = $('#btnGenVideo');
   btn.disabled = true;
-  $('#prodStatus').textContent = 'Long Video wird gefertigt — Clips 1–15 s nahtlos hintereinander …';
+  $('#prodStatus').textContent = 'Bild→Video: Clips 1–15 s werden nahtlos verkettet (Übergänge + Fade) …';
   $('#prodStatus').style.color = 'var(--dim)';
   try {
     const r = await api(`/projects/${state.project.id}/generate-video`, { method: 'POST' });
@@ -444,17 +559,24 @@ async function genVideo() {
   btn.disabled = false;
 }
 
-// ---------------- player ----------------
+// ---------------- player (Übergänge · Effekte · Fade) ----------------
+const TRANS_DUR = {
+  cut: 0.001, crossfade: 0.5, dissolve: 1.0, 'fade-black': 0.8, 'fade-white': 0.8,
+  zoom: 0.7, slide: 0.6, flash: 0.35, wipe: 0.6, glitch: 0.4
+};
+
 function buildPlayer(edl, total) {
   const segs = [];
-  edl.forEach((s) => {
+  edl.forEach((s, si) => {
     const per = s.duration / s.pics.length;
     s.pics.forEach((p, i) => {
       segs.push({
         src: fileUrl('pics/' + p),
         start: s.start + i * per,
         end: s.start + (i + 1) * per,
-        label: `Szene ${s.scene} · ${s.what || s.where || ''}`
+        label: `Szene ${s.scene} · ${s.what || s.where || ''}`,
+        transition: i === 0 ? (s.transition || (si === 0 ? 'cut' : 'crossfade')) : 'crossfade',
+        effects: s.effects || []
       });
     });
   });
@@ -463,44 +585,149 @@ function buildPlayer(edl, total) {
   P.total = total;
   P.t = 0;
   P.last = -1;
-  $('#player').innerHTML = segs.map((s, i) => `<img src="${s.src}" data-i="${i}" alt="">`).join('');
+  P.fade = state.project.fade || { in: 1.2, out: 2.5, color: '#000000' };
+  $('#player').innerHTML = segs.map((s) => `<img src="${s.src}" alt="">`).join('');
   $('#timeInfo').textContent = `0:00 / ${fmt(total)}`;
 }
-function tick() {
-  const P = state.player;
-  if (!P.playing) return;
-  P.t += 1 / 60;
-  if (P.t >= P.total) { P.t = P.total; P.playing = false; $('#btnPlay').textContent = '▶ Play'; }
-  drawFrame();
-  if (P.playing) P.raf = requestAnimationFrame(tick);
+
+function applyEffects(list) {
+  const wrap = $('#playerWrap');
+  const pl = $('#player');
+  const has = (x) => list.includes(x);
+  wrap.style.transform = '';
+  pl.style.filter = '';
+  $('#fxGrain').style.opacity = has('filmkorn') ? 0.15 : 0;
+  $('#fxVignette').style.opacity = (has('vignette') || has('bokeh')) ? 1 : 0;
+  $('#fxLetterbox').style.opacity = has('letterbox') ? 1 : 0;
+  $('#fxLeak').style.opacity = has('lightleak') ? 0.5 : 0;
+  let f = '';
+  if (has('bloom')) f = 'brightness(1.12) contrast(1.06) saturate(1.28)';
+  if (has('chroma')) f += ' contrast(1.15) saturate(1.4) hue-rotate(-6deg)';
+  if (has('ueberbelichtet')) f += ' brightness(1.3)';
+  if (has('glitch') && Math.random() < 0.07) {
+    wrap.style.transform = `translate(${((Math.random() - 0.5) * 12).toFixed(1)}px, ${((Math.random() - 0.5) * 6).toFixed(1)}px)`;
+    f += ` hue-rotate(${(Math.random() * 90).toFixed(0)}deg)`;
+  }
+  if (has('shake')) wrap.style.transform = `translate(${((Math.random() - 0.5) * 7).toFixed(1)}px, ${((Math.random() - 0.5) * 5).toFixed(1)}px)`;
+  pl.style.filter = f.trim();
 }
+
 function drawFrame() {
   const P = state.player;
   const imgs = $$('#player img');
-  if (!imgs.length) return;
+  if (!imgs.length || !P.segs.length) return;
   let idx = P.segs.findIndex((s) => P.t >= s.start && P.t < s.end);
   if (idx < 0) idx = P.t >= P.total ? P.segs.length - 1 : 0;
   const seg = P.segs[idx];
-  const FADE = 0.45;
-  imgs.forEach((im, i) => {
-    let op = 0;
-    if (i === idx) op = 1;
-    if (i === idx + 1 && seg.end - P.t < FADE) op = (FADE - (seg.end - P.t)) / FADE;
-    im.style.opacity = op;
-  });
+  const next = P.segs[idx + 1] || null;
+  const edge = next ? seg.end - P.t : Infinity;
+  const tr = next ? (next.transition || 'crossfade') : 'cut';
+  const td = TRANS_DUR[tr] || 0.5;
+  const inTrans = next && edge < td && tr !== 'cut';
+
+  // Frame-Reset
+  imgs.forEach((im) => { im.style.opacity = 0; im.style.transform = ''; im.style.filter = ''; im.style.clipPath = ''; im.style.zIndex = 1; });
+  $('#fxFlash').style.opacity = 0;
+
   if (idx !== P.last) {
-    const im = imgs[idx];
-    if (im) {
-      im.classList.remove('kb1', 'kb2');
-      void im.offsetWidth;
-      im.classList.add(idx % 2 ? 'kb2' : 'kb1');
-      im.style.animationDuration = Math.max(1, seg.end - seg.start) + 's';
-    }
-    P.last = idx;
+    imgs.forEach((im) => im.classList.remove('kb1', 'kb2'));
     $('#sceneLabel').textContent = seg.label;
+    P.last = idx;
   }
+
+  const imA = imgs[idx];
+  const imB = imgs[idx + 1];
+
+  if (inTrans && imB) {
+    const p = 1 - edge / td;
+    switch (tr) {
+      case 'slide':
+        imA.style.opacity = 1; imA.style.transform = `translateX(${(-100 * p).toFixed(1)}%)`;
+        imB.style.opacity = 1; imB.style.zIndex = 2; imB.style.transform = `translateX(${(100 * (1 - p)).toFixed(1)}%)`;
+        break;
+      case 'wipe':
+        imA.style.opacity = 1;
+        imB.style.opacity = 1; imB.style.zIndex = 2; imB.style.clipPath = `inset(0 ${(100 * (1 - p)).toFixed(1)}% 0 0)`;
+        break;
+      case 'zoom':
+        imA.style.opacity = 1 - p;
+        imB.style.opacity = p; imB.style.zIndex = 2; imB.style.transform = `scale(${(1.35 - 0.35 * p).toFixed(3)})`;
+        break;
+      case 'fade-black':
+      case 'fade-white': {
+        const dip = p < 0.5 ? p * 2 : (1 - p) * 2;
+        $('#fxFlash').style.background = tr === 'fade-white' ? '#fff' : '#000';
+        $('#fxFlash').style.opacity = Math.min(1, dip).toFixed(3);
+        imA.style.opacity = p < 0.5 ? 1 : 0;
+        imB.style.opacity = p < 0.5 ? 0 : 1; imB.style.zIndex = 2;
+        break;
+      }
+      case 'flash':
+        imA.style.opacity = 1 - p;
+        imB.style.opacity = p; imB.style.zIndex = 2;
+        if (p > 0.65) {
+          $('#fxFlash').style.background = '#fff';
+          $('#fxFlash').style.opacity = Math.min(1, (p - 0.65) * 2.2).toFixed(3);
+        }
+        break;
+      case 'glitch':
+        imA.style.opacity = Math.random() > 0.35 ? 1 : 0.25;
+        imA.style.filter = `hue-rotate(${(Math.random() * 120 - 60).toFixed(0)}deg) contrast(1.3)`;
+        imB.style.opacity = p > 0.85 ? 1 : 0; imB.style.zIndex = 2;
+        break;
+      case 'dissolve':
+        imA.style.opacity = 1 - p; imA.style.filter = `blur(${(p * 6).toFixed(1)}px)`;
+        imB.style.opacity = p; imB.style.zIndex = 2; imB.style.filter = `blur(${((1 - p) * 6).toFixed(1)}px)`;
+        break;
+      default: // crossfade = nahtlos
+        imA.style.opacity = 1;
+        imB.style.opacity = p.toFixed(3); imB.style.zIndex = 2;
+    }
+  } else {
+    imA.style.opacity = 1;
+    if (!imA.classList.contains('kb1') && !imA.classList.contains('kb2')) {
+      void imA.offsetWidth;
+      imA.classList.add(idx % 2 ? 'kb2' : 'kb1');
+      imA.style.animationDuration = Math.max(1, seg.end - seg.start) + 's';
+    }
+  }
+
+  applyEffects(seg.effects || []);
+
+  // perfektes Fade-In / Fade-Out (smoothstep)
+  const f = P.fade || { in: 0, out: 0, color: '#000000' };
+  const fEl = $('#fxFade');
+  fEl.style.background = f.color || '#000';
+  let op = 0;
+  const fin = f.in || 0, fout = f.out || 0;
+  if (fin > 0 && P.t < fin) op = 1 - P.t / fin;
+  if (fout > 0 && P.t > P.total - fout) op = Math.max(op, (P.t - (P.total - fout)) / fout);
+  op = Math.max(0, Math.min(1, op));
+  fEl.style.opacity = (op * op * (3 - 2 * op)).toFixed(3);
+
   $('#tlProgress').style.width = (100 * P.t / Math.max(0.01, P.total)) + '%';
   $('#timeInfo').textContent = `${fmt(P.t)} / ${fmt(P.total)}`;
+}
+
+function tick() {
+  const P = state.player;
+  if (!P.playing) return;
+  const seg = P.segs.find((s) => P.t >= s.start && P.t < s.end) || P.segs[P.segs.length - 1];
+  let rate = 1;
+  const eff = seg.effects || [];
+  if (eff.includes('zeitlupe')) rate = 0.55;
+  if (eff.includes('speedramp')) {
+    const local = Math.max(0, Math.min(1, (P.t - seg.start) / Math.max(0.01, seg.end - seg.start)));
+    rate = 0.55 + 1.35 * Math.sin(Math.PI * local);
+  }
+  P.t += rate / 60;
+  if (P.t >= P.total) {
+    P.t = P.total;
+    P.playing = false;
+    $('#btnPlay').textContent = '▶ Play';
+  }
+  drawFrame();
+  if (P.playing) P.raf = requestAnimationFrame(tick);
 }
 function play() {
   const P = state.player;
@@ -580,11 +807,38 @@ function bind() {
   camBind('#camLens', 'lens');
   camBind('#camLight', 'light');
 
+  // Schnitt: Übergänge, Effekte, Fade
+  $('#transDefault').addEventListener('change', (e) => { state.project.transitionDefault = e.target.value; touch(); });
+  $('#fxChips').addEventListener('click', (e) => {
+    const fx = e.target.dataset.fx;
+    if (!fx) return;
+    const arr = state.project.fxGlobal = state.project.fxGlobal || [];
+    const i = arr.indexOf(fx);
+    if (i >= 0) arr.splice(i, 1); else arr.push(fx);
+    touch();
+    renderSchnitt();
+  });
+  const fadeBind = () => {
+    state.project.fade = {
+      in: parseFloat($('#fadeIn').value) || 0,
+      out: parseFloat($('#fadeOut').value) || 0,
+      color: $('#fadeColor').value
+    };
+    state.player.fade = state.project.fade;
+    touch();
+  };
+  $('#fadeIn').addEventListener('change', fadeBind);
+  $('#fadeOut').addEventListener('change', fadeBind);
+  $('#fadeColor').addEventListener('change', fadeBind);
+
   $('#drehbuch').addEventListener('input', (e) => { state.project.drehbuch = e.target.value; touch(); });
 
   $('#btnAddScene').addEventListener('click', () => addScene(1));
   $('#btnAdd10').addEventListener('click', () => addScene(10));
+  $('#btnAddN').addEventListener('click', () => addScene(Math.max(1, Math.min(500, parseInt($('#addCount').value, 10) || 1))));
   $('#btnPlan3').addEventListener('click', plan3);
+  $('#btnTextToScenes').addEventListener('click', () => textToScenes(false));
+  $('#btnTxtReplace').addEventListener('click', () => textToScenes(true));
   bindSceneEvents();
   bindUploads();
 

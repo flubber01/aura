@@ -16,22 +16,49 @@
     { "id": "werbung", "label": "Werbe-Look", "palette": ["#f0efe9", "#c9a227", "#151515"] }
   ],
   "camera": {
-    "movement": ["statisch", "pan", "tilt", "dolly", "zoom", "orbit", "handheld", "crane"],
-    "angle": ["eye-level", "low", "high", "dutch", "birds-eye", "over-shoulder"],
-    "lens": ["18mm", "24mm", "35mm", "50mm", "85mm", "135mm"],
-    "light": ["golden-hour", "blau", "neon", "nacht", "studio", "gegenlicht", "regen"]
+    "movement": ["statisch", "pan", "tilt", "dolly", "zoom", "orbit", "handheld", "crane", "tracking", "push-in", "pull-out", "aerial", "arc", "whip-pan", "vertigo", "time-lapse", "POV"],
+    "angle": ["eye-level", "low", "high", "dutch", "birds-eye", "worms-eye", "over-shoulder", "front", "profil", "POV"],
+    "lens": ["14mm", "24mm", "35mm", "50mm", "85mm", "135mm", "200mm", "macro", "fisheye", "anamorph"],
+    "light": ["golden-hour", "blau", "neon", "nacht", "studio", "gegenlicht", "regen", "kerzen", "mondlicht", "hart", "softbox", "silhouett"]
   },
+  "transitions": [
+    { "id": "crossfade", "label": "Nahtlos (Crossfade)" },
+    { "id": "cut", "label": "Harter Cut" },
+    { "id": "dissolve", "label": "Überblende (Dissolve)" },
+    { "id": "fade-black", "label": "Fade → Schwarz" },
+    { "id": "fade-white", "label": "Fade → Weiß" },
+    { "id": "zoom", "label": "Zoom-Übergang" },
+    { "id": "slide", "label": "Slide" },
+    { "id": "flash", "label": "Lichtblitz" },
+    { "id": "wipe", "label": "Wisch (Wipe)" },
+    { "id": "glitch", "label": "Glitch-Cut" }
+  ],
+  "effects": [
+    { "id": "filmkorn", "label": "Filmkorn" },
+    { "id": "letterbox", "label": "Letterbox 2.39:1" },
+    { "id": "vignette", "label": "Vignette" },
+    { "id": "bokeh", "label": "Bokeh" },
+    { "id": "bloom", "label": "Bloom / Glow" },
+    { "id": "chroma", "label": "Chromatic Aberration" },
+    { "id": "glitch", "label": "Glitch" },
+    { "id": "shake", "label": "Kamerawackeln" },
+    { "id": "lightleak", "label": "Light Leak" },
+    { "id": "zeitlupe", "label": "Zeitlupe" },
+    { "id": "speedramp", "label": "Speed-Ramp" },
+    { "id": "ueberbelichtet", "label": "Überbelichtet" }
+  ],
+  "fade": { "in": 1.2, "out": 2.5, "color": "#000000" },
   "providers": {
     "image": {
       "type": "placeholder",
-      "label": "Bild-Generator",
+      "label": "Bild-Generator (Text→Bild)",
       "endpoint": "",
       "model": "Lightricks/LTX-Video",
       "hf_token_env": "HF_TOKEN"
     },
     "video": {
       "type": "preview",
-      "label": "Video-Export",
+      "label": "Video-Export (Bild→Video)",
       "endpoint": "",
       "ffmpeg": true
     },

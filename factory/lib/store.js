@@ -114,6 +114,8 @@ class Store {
       uploads: { kulisse: [], refs: [], audio: [] },
       audio: { file: '', bpm: 120, analysis: null },
       lipsync: { mode: 'news', text: '', voice: 'default' },
+      fade: { in: 1.2, out: 2.5, color: '#000000' },
+      fxGlobal: [],
       production: { picsDone: false, videoDone: false }
     };
     return this.saveProject(user, p);
