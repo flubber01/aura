@@ -28,6 +28,18 @@ function photoCount(scene, cfg) {
   return (scene.duration || 1) >= (m.long_at || 15) ? (m.photos_long || 3) : (m.photos || 2);
 }
 
+// Caption-Teilstücke pro Foto (fürs Brennen + Player-Untertitel)
+function captionParts(sc, n) {
+  const text = (sc.lipsync && sc.lipsync.text) || sc.what || '';
+  if (!text) return [];
+  const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    out.push(String(parts[Math.min(parts.length - 1, Math.floor(k * parts.length / n))] || '').trim());
+  }
+  return out;
+}
+
 function styleOf(cfg, presetId) {
   const list = (cfg && cfg.styles) || [];
   return list.find((s) => s.id === presetId) || list[0] || { id: 'ultra', label: 'Ultra Realistisch', palette: ['#0d1b2a', '#415a77', '#e0e1dd'] };
@@ -140,45 +152,65 @@ ${towers}
 <text x="28" y="${h - 58}" fill="#e8eefc" font-family="Arial, sans-serif" font-size="22" opacity="0.9">${esc(String(look).slice(0, 90))}</text>
 <text x="28" y="${h - 88}" fill="${c3}" font-family="Arial, sans-serif" font-size="19" opacity="0.95">${esc(String(scene.castLine || '').slice(0, 110))}</text>
 <text x="${w - 28}" y="${h - 52}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="18" opacity="0.75">${esc(fxLine)}</text>
-<text x="${w - 28}" y="${h - 26}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" opacity="0.85">${esc(ROLES[idx] || ('PHOTO ' + (idx + 1)))} · ${idx + 1}/${photoCount(scene, { scene_sec: { photos: 2 } })}</text>
+${scene._capText ? `<rect x="0" y="${h - Math.round(h * 0.155)}" width="${w}" height="${Math.round(h * 0.09)}" fill="#000" opacity="0.55"/><text x="${Math.round(w / 2)}" y="${h - Math.round(h * 0.092)}" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="${Math.round(h * 0.036)}">${esc(String(scene._capText).slice(0, 90))}</text>` : ''}
+<text x="${w - 28}" y="${h - 26}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" opacity="0.85">${esc(idx >= (scene._baseN || 3) ? 'B-ROLL ' + (idx - (scene._baseN || 3) + 1) : (ROLES[idx] || ('PHOTO ' + (idx + 1))))} · ${idx + 1}/${scene._totalN || photoCount(scene, { scene_sec: { photos: 2 } })}</text>
 <text x="${w - 28}" y="${h - 12}" text-anchor="end" fill="#d4af37" font-family="Arial, sans-serif" font-size="15" opacity="0.65">${esc(scene._brand || '')}</text>
 </svg>`;
 }
 
 // ---- pic generation (Text→Bild) ----
-function generatePics(project, filesDir, cfg) {
-  const styleBase = styleOf(cfg, project.style && project.style.preset);
+function generatePics(project, filesDir, cfg, opts) {
+  opts = opts || {};
+  const variant = opts.variant === 'B' ? 'B' : 'A';
+  const presetId = variant === 'B' ? (opts.styleB || (project.style && project.style.preset)) : (project.style && project.style.preset);
+  const styleBase = styleOf(cfg, presetId);
   const style = Object.assign({}, styleBase, {
     label: (project.style && project.style.custom) ? `${styleBase.label} + ${project.style.custom}` : styleBase.label
   });
-  const picsDir = path.join(filesDir, 'pics');
+  const sub = variant === 'B' ? 'picsB' : 'pics';
+  const picsDir = path.join(filesDir, sub);
   fs.mkdirSync(picsDir, { recursive: true });
   const res = String((project.style && project.style.resolution) || '1280x720').split('x');
   const w = Math.max(320, Math.min(2560, parseInt(res[0], 10) || 1280));
   const h = Math.max(180, Math.min(2560, parseInt(res[1], 10) || 720));
+  const broll = variant === 'B' ? 0 : (parseInt(project.broll, 10) || 0);
+  const burn = !!(project.captions && project.captions.burn);
 
   let made = 0;
   (project.scenes || []).forEach((sc, i) => {
     sc.n = i + 1;
     sc._brand = (cfg && cfg.branding) || 'AURA 2.0';
+    sc._captions = burn;
     const cam = Object.assign({}, project.camera || {}, sc.camera || {});
     sc.prompt = buildPrompt(sc, project, cfg);
     const names = castOf(project, sc).map((c) => `${c.name} [LOCK ${c.faceSeed || faceSeed(c.id)}]`);
     sc.castLine = names.length ? 'CAST: ' + names.join(' · ') : '';
-    const n = photoCount(sc, cfg);
-    sc.photoCount = n;
-    sc.pics = [];
+    const n = photoCount(sc, cfg) + broll;
+    sc._baseN = photoCount(sc, cfg);
+    sc._totalN = n;
+    const caps = captionParts(sc, n);
+    const list = [];
     for (let k = 0; k < n; k++) {
+      sc._capText = burn ? (caps[k] || '') : '';
       const fname = `${sc.id}_${k + 1}.svg`;
       fs.writeFileSync(path.join(picsDir, fname), makePicSVG(sc, k, style, cam, w, h));
-      sc.pics.push(fname);
+      list.push(fname);
       made++;
+    }
+    sc._capText = '';
+    if (variant === 'B') {
+      sc.picsB = list;
+    } else {
+      sc.photoCount = photoCount(sc, cfg);
+      sc.pics = list;
     }
   });
   project.production = project.production || {};
-  project.production.picsDone = made > 0;
-  const first = project.scenes[0] && project.scenes[0].pics && project.scenes[0].pics[0];
-  project.thumb = first ? `pics/${first}` : null;
+  if (variant !== 'B') {
+    project.production.picsDone = made > 0;
+    const first = project.scenes[0] && project.scenes[0].pics && project.scenes[0].pics[0];
+    project.thumb = first ? `pics/${first}` : null;
+  }
   return { made };
 }
 
@@ -202,6 +234,7 @@ function buildVideo(project, filesDir, cfg) {
       end: +(t + dur).toFixed(2),
       duration: dur,
       pics: s.pics,
+      pic_captions: captionParts(s, s.pics.length),
       per_photo: +per.toFixed(2),
       transition: s.transition || (i === 0 ? 'cut' : 'crossfade'),
       effects: [...(s.effect ? [s.effect] : []), ...fxGlobal],

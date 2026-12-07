@@ -804,6 +804,16 @@
       "repo": "https://github.com/HamSanders/soundbox",
       "api_hint": "http://localhost:8100",
       "bind": "soundbox_api"
+    },
+    {
+      "id": "google",
+      "label": "Google Drive / Galerie",
+      "meta": "Import · Vorlagen-Material",
+      "usecase": "Material & Vorlagen easy setup (Drive, Spaces, Galerie)",
+      "chain": "Drive/Spaces → Bridge-Endpoint → Referenzen/Vorlagen",
+      "repo": "https://drive.google.com",
+      "api_hint": "Bridge-Endpoint der {files:[{name,url}]} liefert",
+      "bind": "google_drive"
     }
   ],
   "gpus": [

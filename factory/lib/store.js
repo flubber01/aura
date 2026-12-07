@@ -175,6 +175,35 @@ class Store {
     fs.mkdirSync(d, { recursive: true });
     return d;
   }
+
+  // ---- Vorlagen (Templates — easy setup) ----
+  templateFile(user) { return path.join(this.userDir(user), 'templates.json'); }
+  listTemplates(user) { return this._read(this.templateFile(user), []); }
+  createTemplate(user, p) {
+    p = p || {};
+    const tpl = {
+      id: 't' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'),
+      name: String(p.name || 'Vorlage').slice(0, 80),
+      desc: p.desc || '',
+      vibe: p.vibe || '',
+      format: p.format || '',
+      style: p.style || null,
+      camera: p.camera || null,
+      fxGlobal: p.fxGlobal || [],
+      fade: p.fade || null,
+      transitionDefault: p.transitionDefault || 'crossfade',
+      scenes: (p.scenes || []).map((s) => ({
+        duration: s.duration, what: s.what, when: s.when, where: s.where, look: s.look,
+        camera: s.camera || {}, transition: s.transition || 'crossfade', effect: s.effect || '',
+        lipsync: s.lipsync || {}
+      })),
+      created: Date.now()
+    };
+    const list = this.listTemplates(user);
+    list.push(tpl);
+    this._write(this.templateFile(user), list);
+    return tpl;
+  }
 }
 
 module.exports = Store;

@@ -55,6 +55,7 @@ async function enterStudio() {
   $('#userChip').textContent = '👤 ' + state.user;
   await loadCfg();
   await loadPersonas();
+  await loadTemplates();
   await loadProjects();
   showHome();
 }
@@ -89,6 +90,8 @@ async function loadCfg() {
   $('#postingEndpoints').innerHTML = Object.entries(c.posting || {}).map(([k, v]) =>
     `<label>${v.label} <input data-postep="${k}" value="${attr(v.endpoint || '')}" placeholder="${v.open ? 'Endpoint — sonst öffnet: ' + v.open : 'Webhook-/Upload-Endpoint (z. B. n8n)'}"></label>`
   ).join('');
+  $('#styleBSel').innerHTML = (c.styles || []).map((s) => `<option value="${s.id}">${s.label}</option>`).join('');
+  $('#planPlatform').innerHTML = Object.entries(c.posting || {}).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
   $('#epWhisper').value = c.providers.whisper.endpoint || '';
   $('#epVoice').value = c.providers.voice.endpoint || '';
   $('#epLipsync').value = c.providers.lipsync.endpoint || '';
@@ -171,6 +174,7 @@ function renderAll() {
   renderScenes();
   renderLipsync();
   renderProduction();
+  renderPlanList();
 }
 
 function renderStyle() {
@@ -197,6 +201,8 @@ function renderSchnitt() {
   $('#fadeIn').value = f.in != null ? f.in : 1.2;
   $('#fadeOut').value = f.out != null ? f.out : 2.5;
   $('#fadeColor').value = f.color || '#000000';
+  $('#brollSel').value = String(state.project.broll || 0);
+  $('#capBurn').checked = !!(state.project.captions && state.project.captions.burn);
 }
 
 function renderUploads() {
@@ -231,6 +237,7 @@ function sceneCard(sc, i) {
   const cams = state.cfg.camera;
   const opt = (arr, v) => arr.map((x) => `<option value="${x}"${x === v ? ' selected' : ''}>${x}</option>`).join('');
   const pics = (sc.pics || []).map((p) => `<img src="${fileUrl('pics/' + p)}" data-pic="${p}" title="klicken zum Öffnen">`).join('');
+  const picsB = (sc.picsB || []).map((p) => `<img class="bvar" src="${fileUrl('picsB/' + p)}" title="Variante B">`).join('');
   const empty = (sc.pics && sc.pics.length) ? '' : `<div class="no-pic">Foto ${pc}× — auf GENERATE PICS</div>`;
   return `
 <div class="scene-card" data-scene="${sc.id}">
@@ -270,6 +277,7 @@ function sceneCard(sc, i) {
     <input data-field="lipsync.text" value="${attr((sc.lipsync || {}).text)}" placeholder="Sprechertext dieser Szene (für News oder Musikvideo)…">
   </label>
   <div class="scene-pics">${pics}${empty}</div>
+  ${picsB ? `<div class="mini" style="margin-top:6px">Variante B (Style-Test):</div><div class="scene-pics">${picsB}</div>` : ''}
 </div>`;
 }
 function attr(s) {
@@ -742,6 +750,167 @@ async function shortDeriv() {
   }
 }
 
+// ---------------- Vorlagen · Google-Import · Voice-Queue · A/B · Planer ----------------
+async function loadTemplates() {
+  try {
+    const r = await api('/templates');
+    state.templates = r.templates || [];
+    renderTplSelect();
+  } catch (e) { state.templates = []; }
+}
+function renderTplSelect() {
+  const cur = $('#tplSelect') ? $('#tplSelect').value : '';
+  $('#tplSelect').innerHTML = '<option value="">— keine —</option>' + (state.templates || []).map((t) => `<option value="${t.id}">${attr(t.name)}</option>`).join('');
+  if (cur) $('#tplSelect').value = cur;
+}
+function applyTemplate() {
+  const t = (state.templates || []).find((x) => x.id === $('#tplSelect').value);
+  if (!t) return;
+  const p = state.project;
+  if (t.vibe) applyVibe(t.vibe);
+  if (t.format) applyFormat(t.format);
+  if (t.style) p.style = Object.assign({}, p.style, t.style);
+  if (t.camera) p.camera = Object.assign({}, p.camera, t.camera);
+  if (t.fxGlobal) p.fxGlobal = t.fxGlobal.slice();
+  if (t.fade) p.fade = Object.assign({}, t.fade);
+  if (t.transitionDefault) p.transitionDefault = t.transitionDefault;
+  if (t.scenes && t.scenes.length) {
+    p.scenes = JSON.parse(JSON.stringify(t.scenes)).map((s) => Object.assign(emptyScene(s.duration || 6), s, { id: newSceneId(), pics: [] }));
+  }
+  touch(true);
+  renderAll();
+  $('#prodStatus').textContent = 'Vorlage „' + t.name + '" angewendet ✓';
+  $('#prodStatus').style.color = 'var(--ok)';
+}
+async function saveTemplate() {
+  const p = state.project;
+  const name = prompt('Name der Vorlage:', p.name + '-Vorlage');
+  if (!name) return;
+  const t = await api('/templates', {
+    method: 'POST',
+    body: {
+      name,
+      desc: 'gesichert aus ' + p.name,
+      vibe: p.vibe, format: p.format,
+      style: p.style, camera: p.camera, fxGlobal: p.fxGlobal, fade: p.fade,
+      transitionDefault: p.transitionDefault,
+      scenes: (p.scenes || []).map((s) => ({ duration: s.duration, what: s.what, when: s.when, where: s.where, look: s.look, camera: s.camera, transition: s.transition, effect: s.effect, lipsync: s.lipsync }))
+    }
+  });
+  state.templates = (state.templates || []).concat([t]);
+  renderTplSelect();
+  $('#tplSelect').value = t.id;
+  $('#prodStatus').textContent = 'Als Vorlage gesichert ✓ — bleibt dauerhaft in deiner Bibliothek.';
+  $('#prodStatus').style.color = 'var(--ok)';
+}
+async function googleImport() {
+  try {
+    $('#prodStatus').textContent = 'Google-Import läuft (Drive/Galerie → Referenzen) …';
+    $('#prodStatus').style.color = 'var(--dim)';
+    const r = await api(`/projects/${state.project.id}/google-import`, { method: 'POST' });
+    state.project = r.project;
+    renderUploads();
+    $('#prodStatus').textContent = `Google-Import ✓ — ${r.imported} Dateien als Vorlagen-Material übernommen.`;
+    $('#prodStatus').style.color = 'var(--ok)';
+  } catch (e) {
+    $('#prodStatus').textContent = e.message;
+    $('#prodStatus').style.color = 'var(--err)';
+  }
+}
+async function voiceQueue() {
+  try {
+    $('#prodStatus').textContent = 'Voice-Over-Queue wird gebaut …';
+    $('#prodStatus').style.color = 'var(--dim)';
+    const r = await api(`/projects/${state.project.id}/voice-queue`, { method: 'POST' });
+    state.project = r.project;
+    const done = r.items.filter((i) => /✓/.test(i.status)).length;
+    $('#prodStatus').textContent = r.items.length
+      ? `Voice-Over-Queue: ${r.items.length} Szenen · ${done} verarbeitet · ${r.endpoint ? 'Endpoint ' + r.endpoint : 'kein Endpoint — Queue bereit (voice_queue.json)'}`
+      : 'Keine Sprechtexte in den Szenen.';
+    $('#prodStatus').style.color = 'var(--ok)';
+  } catch (e) {
+    $('#prodStatus').textContent = e.message;
+    $('#prodStatus').style.color = 'var(--err)';
+  }
+}
+async function genPicsB() {
+  const styleB = $('#styleBSel').value;
+  try {
+    $('#prodStatus').textContent = 'Variante B wird generiert (Style-Vergleich) …';
+    $('#prodStatus').style.color = 'var(--dim)';
+    const r = await api(`/projects/${state.project.id}/generate-pics?variant=B&styleB=${encodeURIComponent(styleB)}`, { method: 'POST' });
+    state.project = r.project;
+    renderScenes();
+    touch(true);
+    $('#prodStatus').textContent = `Variante B fertig ✓ (${r.made} Frames in „${styleB}") — A/B in den Szenen vergleichen.`;
+    $('#prodStatus').style.color = 'var(--ok)';
+  } catch (e) {
+    $('#prodStatus').textContent = e.message;
+    $('#prodStatus').style.color = 'var(--err)';
+  }
+}
+function takeB() {
+  const styleB = $('#styleBSel').value;
+  state.project.style.preset = styleB;
+  touch(true);
+  renderStyle();
+  genPics();
+}
+function renderPlanList() {
+  const list = state.project.schedule || [];
+  $('#planList').innerHTML = list.length
+    ? list.map((s, i) => `<div class="mini">${i + 1}. ${attr(s.platform)} · ${attr(s.at)} · ${attr(s.note || '')} · ${attr(s.status || 'geplant')} <span data-planrm="${i}" style="cursor:pointer">✕</span></div>`).join('')
+    : '<span class="mini">Noch nichts vorgemerkt.</span>';
+}
+function planAdd() {
+  const at = $('#planAt').value;
+  if (!at) {
+    $('#prodStatus').textContent = 'Bitte Datum/Zeit wählen.';
+    $('#prodStatus').style.color = 'var(--err)';
+    return;
+  }
+  state.project.schedule = (state.project.schedule || []).concat([{
+    platform: $('#planPlatform').value, at, note: $('#planNote').value.trim(), status: 'geplant'
+  }]);
+  touch();
+  renderPlanList();
+}
+async function planSend() {
+  const list = state.project.schedule || [];
+  if (!list.length) {
+    $('#prodStatus').textContent = 'Keine Einträge im Plan.';
+    $('#prodStatus').style.color = 'var(--err)';
+    return;
+  }
+  const platform = list[list.length - 1].platform;
+  const p = (state.cfg.posting || {})[platform] || {};
+  if (!p.endpoint) {
+    $('#prodStatus').textContent = 'Kein Endpoint für ' + platform + ' — unter „Posting & Teilen" eintragen (z. B. n8n-Webhook).';
+    $('#prodStatus').style.color = 'var(--warn)';
+    return;
+  }
+  try {
+    const r = await fetch(p.endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        project: state.project.name,
+        schedule: list,
+        format: state.project.format,
+        zip: location.origin + `${API}/projects/${state.project.id}/export.zip?token=${encodeURIComponent(state.token)}`
+      })
+    });
+    state.project.schedule = list.map((s) => Object.assign({}, s, { status: r.ok ? 'gesendet ✓' : 'HTTP ' + r.status }));
+    touch();
+    renderPlanList();
+    $('#prodStatus').textContent = r.ok ? 'Plan an ' + p.label + ' gesendet ✓' : 'Endpoint meldet HTTP ' + r.status;
+    $('#prodStatus').style.color = r.ok ? 'var(--ok)' : 'var(--err)';
+  } catch (e) {
+    $('#prodStatus').textContent = 'Endpoint nicht erreichbar: ' + e.message;
+    $('#prodStatus').style.color = 'var(--err)';
+  }
+}
+
 // ---------------- scenes ops ----------------
 function newSceneId() {
   return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -1048,7 +1217,8 @@ function buildPlayer(edl, total) {
         end: s.start + (i + 1) * per,
         label: `Szene ${s.scene} · ${s.what || s.where || ''}`,
         transition: i === 0 ? (s.transition || (si === 0 ? 'cut' : 'crossfade')) : 'crossfade',
-        effects: s.effects || []
+        effects: s.effects || [],
+        caption: (s.pic_captions && s.pic_captions[i]) || ''
       });
     });
   });
@@ -1060,6 +1230,9 @@ function buildPlayer(edl, total) {
   P.fade = state.project.fade || { in: 1.2, out: 2.5, color: '#000000' };
   $('#player').innerHTML = segs.map((s) => `<img src="${s.src}" alt="">`).join('');
   $('#timeInfo').textContent = `0:00 / ${fmt(total)}`;
+}
+function segCaption(seg) {
+  return seg && seg.caption ? seg.caption : '';
 }
 
 function applyEffects(list) {
@@ -1106,6 +1279,8 @@ function drawFrame() {
     $('#sceneLabel').textContent = seg.label;
     P.last = idx;
   }
+  const capEl = $('#capText');
+  if (capEl) capEl.textContent = seg.caption || '';
 
   const imA = imgs[idx];
   const imB = imgs[idx + 1];
@@ -1485,6 +1660,27 @@ function bind() {
   $('#btnSRT').addEventListener('click', genSRT);
   $('#btnMeta').addEventListener('click', genMeta);
   $('#btnShort').addEventListener('click', shortDeriv);
+  $('#btnTplApply').addEventListener('click', applyTemplate);
+  $('#btnTplSave').addEventListener('click', saveTemplate);
+  $('#btnGoogleImport').addEventListener('click', googleImport);
+  $('#btnVoiceQueue').addEventListener('click', voiceQueue);
+  $('#btnGenPicsB').addEventListener('click', genPicsB);
+  $('#btnTakeB').addEventListener('click', takeB);
+  $('#btnPlanAdd').addEventListener('click', planAdd);
+  $('#btnPlanSend').addEventListener('click', planSend);
+  $('#planList').addEventListener('click', (e) => {
+    const i = e.target.dataset.planrm;
+    if (i !== undefined) {
+      state.project.schedule.splice(parseInt(i, 10), 1);
+      touch();
+      renderPlanList();
+    }
+  });
+  $('#brollSel').addEventListener('change', (e) => { state.project.broll = parseInt(e.target.value, 10) || 0; touch(); });
+  $('#capBurn').addEventListener('change', (e) => {
+    state.project.captions = Object.assign({}, state.project.captions, { burn: e.target.checked });
+    touch();
+  });
   $('#btnThumb').addEventListener('click', async () => {
     try {
       const r = await api(`/projects/${state.project.id}/thumbnail`, { method: 'POST' });

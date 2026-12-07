@@ -291,4 +291,10 @@ main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 #fxLetterbox .bar.bot { bottom: 0; }
 #fxFlash { z-index: 29; }
 #fxFade { z-index: 30; }
+#capText {
+  position: absolute; left: 8%; right: 8%; bottom: 12%; z-index: 31;
+  text-align: center; color: #fff; font-size: 16px; font-weight: 600;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .9); pointer-events: none; min-height: 20px;
+}
 #sceneLabel { z-index: 31; }
+.scene-pics .bvar { opacity: .55; border-style: dashed; }

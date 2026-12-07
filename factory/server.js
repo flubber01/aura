@@ -172,9 +172,113 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/generate-pics$/, async (req,
   if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
   if (!(proj.scenes || []).length) return json(res, 400, { error: 'Keine Szenen angelegt' });
   const dir = store.projFileDir(auth.user, m[1]);
-  const out = gen.generatePics(proj, dir, CFG);
+  const opts = {
+    variant: url.searchParams.get('variant') === 'B' ? 'B' : 'A',
+    styleB: url.searchParams.get('styleB') || ''
+  };
+  const out = gen.generatePics(proj, dir, CFG, opts);
   store.saveProject(auth.user, proj);
-  json(res, 200, { ok: true, made: out.made, project: proj });
+  json(res, 200, { ok: true, made: out.made, variant: opts.variant, project: proj });
+});
+
+// Voice-Over-Queue: Texte pro Szene → Voice-Endpoint (TTS) oder Queue-Placeholder
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/voice-queue$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const dir = store.projFileDir(auth.user, m[1]);
+  const voiceCfg = (CFG.providers && CFG.providers.voice) || {};
+  const vdir = path.join(dir, 'voice');
+  fs.mkdirSync(vdir, { recursive: true });
+  const items = [];
+  (proj.scenes || []).forEach((sc, i) => {
+    const text = (sc.lipsync && sc.lipsync.text) || sc.what || '';
+    if (text) items.push({ scene: i + 1, id: sc.id, duration: sc.duration || 0, text, voice: (proj.lipsync && proj.lipsync.voice) || voiceCfg.voice || 'default' });
+  });
+  for (const q of items) {
+    q.status = 'Queue bereit (kein Voice-Endpoint gesetzt)';
+    if (voiceCfg.endpoint) {
+      try {
+        const r = await fetch(voiceCfg.endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: q.text, voice: q.voice, scene: q.id, duration: q.duration })
+        });
+        if (r.ok) {
+          const ct = r.headers.get('content-type') || '';
+          if (ct.startsWith('audio/') || ct === 'application/octet-stream') {
+            fs.writeFileSync(path.join(vdir, q.id + '.mp3'), Buffer.from(await r.arrayBuffer()));
+            q.file = 'voice/' + q.id + '.mp3';
+            q.status = 'Audio gespeichert ✓';
+          } else {
+            fs.writeFileSync(path.join(vdir, q.id + '.json'), await r.text());
+            q.file = 'voice/' + q.id + '.json';
+            q.status = 'Antwort gespeichert ✓';
+          }
+        } else {
+          q.status = 'Voice-Endpoint meldet HTTP ' + r.status;
+        }
+      } catch (e) {
+        q.status = 'Voice-Endpoint nicht erreichbar (' + e.message + ')';
+      }
+    }
+  }
+  fs.writeFileSync(path.join(dir, 'voice_queue.json'), JSON.stringify({ created: Date.now(), items }, null, 2));
+  proj.voiceQueue = items;
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, items, endpoint: voiceCfg.endpoint || null });
+});
+
+// Google-Import: Bridge-Endpoint liefert {files:[{name,url}]} → Dateien als Referenzen/Vorlagen-Material
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/google-import$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const dir = store.projFileDir(auth.user, m[1]);
+  const b = (CFG.bindings || {}).google_drive || {};
+  if (!b.endpoint) return json(res, 400, { error: 'Kein Google-Bridge-Endpoint gesetzt — Startseite → „Google Drive / Galerie" binden.' });
+  const headers = {};
+  if (b.token) headers['Authorization'] = 'Bearer ' + b.token;
+  const r = await fetch(b.endpoint, { method: 'GET', headers });
+  if (!r.ok) return json(res, 502, { error: 'Google-Bridge meldet HTTP ' + r.status });
+  const data = await r.json();
+  const files = Array.isArray(data) ? data : (data.files || []);
+  const subDir = path.join(dir, 'refs');
+  fs.mkdirSync(subDir, { recursive: true });
+  proj.uploads = proj.uploads || { kulisse: [], refs: [], audio: [] };
+  proj.uploads.refs = proj.uploads.refs || [];
+  const imported = [];
+  for (const f of files.slice(0, 20)) {
+    if (!f || !f.url) continue;
+    try {
+      const fr = await fetch(f.url, { headers: f.token ? { Authorization: 'Bearer ' + f.token } : {} });
+      if (!fr.ok) continue;
+      const buf = Buffer.from(await fr.arrayBuffer());
+      const name = String(f.name || ('import_' + Date.now())).replace(/[^\w.\- ]/g, '_').slice(0, 100);
+      const fname = Date.now().toString(36) + '_' + name;
+      fs.writeFileSync(path.join(subDir, fname), buf);
+      const entry = { name, file: 'refs/' + fname, kind: media.kindOf(name), size: buf.length, uploaded: Date.now(), source: 'google' };
+      if (proj.uploads.refs.length < (CFG.refs_max || 20)) {
+        proj.uploads.refs.push(entry);
+        imported.push(entry);
+      }
+    } catch (e) { /* Datei überspringen */ }
+  }
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, imported: imported.length, files: imported, project: proj });
+});
+
+// ---- Vorlagen (Templates) ----
+route('GET', /^\/api\/factory\/templates$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  json(res, 200, { templates: store.listTemplates(auth.user) });
+});
+route('POST', /^\/api\/factory\/templates$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  json(res, 200, store.createTemplate(auth.user, b));
 });
 
 // generate long video: everything automatic from the generated pics

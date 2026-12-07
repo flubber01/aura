@@ -132,6 +132,16 @@
           <option value="#ffffff">Weiß</option>
         </select>
       </label>
+      <label>B-roll pro Szene
+        <select id="brollSel">
+          <option value="0">kein B-roll</option>
+          <option value="1">1 B-roll-Shot</option>
+          <option value="2">2 B-roll-Shots</option>
+        </select>
+      </label>
+      <label class="mini" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+        <input type="checkbox" id="capBurn" style="width:auto"> Captions auf Frames brennen (Untertitel eingebrannt)
+      </label>
     </div>
 
     <div class="panel">
@@ -172,6 +182,17 @@
           <select id="formatSel"></select>
         </label>
         <label style="align-self:end"><span id="formatInfo" class="mini"></span></label>
+      </div>
+      <div class="field-row" style="margin-bottom:8px">
+        <label>Vorlage (easy setup)
+          <select id="tplSelect"><option value="">— keine —</option></select>
+        </label>
+        <button id="btnTplApply" class="ghost">Vorlage anwenden</button>
+        <button id="btnTplSave" class="ghost">💾 Als Vorlage sichern</button>
+      </div>
+      <div class="row">
+        <button id="btnGoogleImport" class="ghost">📥 Aus Google Drive / Galerie importieren</button>
+        <span class="mini">Vorlagen-Material — Bridge-Endpoint auf der Startseite binden</span>
       </div>
       <textarea id="drehbuch" rows="3" placeholder="Drehbuch — was wann wo aussieht und passiert, wie die Szenen aussehen sollen…"></textarea>
       <div class="upload-row">
@@ -266,6 +287,24 @@
         <button id="btnShort" class="ghost">📱 Als Short ableiten</button>
       </div>
       <textarea id="metaBox" rows="10" readonly hidden placeholder="Post-Metadaten erscheinen hier…"></textarea>
+      <div class="row">
+        <button id="btnVoiceQueue" class="ghost">🎙 Voice-Over-Queue (Text → Stimme)</button>
+      </div>
+      <div class="mini" style="margin:8px 0 4px"><b>A/B-Style-Test</b> — gleiche Szenen im zweiten Style vergleichen</div>
+      <div class="row">
+        <select id="styleBSel" style="width:180px"></select>
+        <button id="btnGenPicsB" class="ghost">🧪 Variante B generieren</button>
+        <button id="btnTakeB" class="ghost">Style B übernehmen</button>
+      </div>
+      <div class="mini" style="margin:8px 0 4px"><b>Post-Planer</b> — vormerken und an deinen Endpoint senden</div>
+      <div class="row">
+        <select id="planPlatform" style="width:150px"></select>
+        <input type="datetime-local" id="planAt" style="width:200px">
+        <input id="planNote" placeholder="Notiz / Caption" style="flex:1">
+        <button id="btnPlanAdd" class="ghost">📅 vormerken</button>
+        <button id="btnPlanSend" class="ghost">Plan senden</button>
+      </div>
+      <div id="planList" class="mini"></div>
       <div id="playerBox" hidden>
         <div id="playerWrap">
           <div id="player"></div>
@@ -275,6 +314,7 @@
           <div id="fxLetterbox"><div class="bar top"></div><div class="bar bot"></div></div>
           <div id="fxFlash"></div>
           <div id="fxFade"></div>
+          <div id="capText"></div>
           <div id="sceneLabel"></div>
         </div>
         <div id="timeline"><div id="tlProgress"></div></div>
