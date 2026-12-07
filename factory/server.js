@@ -1,0 +1,247 @@
+#!/usr/bin/env node
+'use strict';
+// AURA 2.0 · Content Creation Factory — Video Studio Server
+// zero dependencies · Node built-ins only · bind 0.0.0.0
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const Store = require('./lib/store');
+const gen = require('./lib/gen');
+const media = require('./lib/media');
+
+const ROOT = __dirname;
+const PUB = path.join(ROOT, 'public');
+const DATA = path.join(ROOT, 'data');
+const CFG_FILE = path.join(ROOT, 'cfg.json');
+
+function loadCfg() { return JSON.parse(fs.readFileSync(CFG_FILE, 'utf8')); }
+let CFG = loadCfg();
+const store = new Store(DATA);
+
+const PORT = parseInt(process.env.FACTORY_PORT || CFG.port || 8787, 10);
+const HOST = process.env.FACTORY_HOST || '0.0.0.0';
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg',
+  '.mp4': 'video/mp4', '.txt': 'text/plain; charset=utf-8', '.sh': 'text/plain; charset=utf-8', '.ico': 'image/x-icon'
+};
+
+// ---------- helpers ----------
+function json(res, code, obj) {
+  const b = JSON.stringify(obj);
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(b);
+}
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { reject(new Error('Datei zu groß')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+async function readJSON(req) {
+  const b = await readBody(req, 8 * 1024 * 1024);
+  try { return JSON.parse(b.toString('utf8') || '{}'); } catch (e) { throw new Error('Ungültiges JSON'); }
+}
+function getAuth(req, url) {
+  const h = req.headers['authorization'] || '';
+  const tok = h.startsWith('Bearer ') ? h.slice(7) : (url.searchParams.get('token') || '');
+  return store.auth(tok);
+}
+function sendFile(res, filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  fs.stat(filePath, (err, st) => {
+    if (err || !st.isFile()) { json(res, 404, { error: 'nicht gefunden' }); return; }
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache' });
+    fs.createReadStream(filePath).pipe(res);
+  });
+}
+
+// ---------- API ----------
+const routes = [];
+function route(method, pattern, handler) { routes.push({ method, pattern, handler }); }
+
+route('GET', /^\/api\/factory\/cfg$/, async (req, res) => {
+  CFG = loadCfg();
+  json(res, 200, CFG);
+});
+
+route('PUT', /^\/api\/factory\/cfg$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const body = await readJSON(req);
+  if (body.providers) CFG.providers = body.providers;
+  if (body.styles) CFG.styles = body.styles;
+  if (body.camera) CFG.camera = body.camera;
+  fs.writeFileSync(CFG_FILE, JSON.stringify(CFG, null, 2));
+  json(res, 200, { ok: true, cfg: CFG });
+});
+
+route('POST', /^\/api\/factory\/register$/, async (req, res) => {
+  const b = await readJSON(req);
+  json(res, 200, store.register(b.user, b.pass));
+});
+route('POST', /^\/api\/factory\/login$/, async (req, res) => {
+  const b = await readJSON(req);
+  json(res, 200, store.login(b.user, b.pass));
+});
+route('GET', /^\/api\/factory\/me$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  json(res, 200, { user: auth.user });
+});
+
+route('GET', /^\/api\/factory\/projects$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  json(res, 200, { projects: store.listProjects(auth.user) });
+});
+route('POST', /^\/api\/factory\/projects$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  json(res, 200, store.newProject(auth.user, b.name));
+});
+route('GET', /^\/api\/factory\/projects\/([\w-]+)$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const p = store.loadProject(auth.user, m[1]);
+  if (!p) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  json(res, 200, p);
+});
+route('PUT', /^\/api\/factory\/projects\/([\w-]+)$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const p = await readJSON(req);
+  if (p.id !== m[1]) return json(res, 400, { error: 'ID passt nicht' });
+  json(res, 200, store.saveProject(auth.user, p));
+});
+
+// upload: raw body + X-File-Name header (kind: kulisse|ref|audio)
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/upload$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const kind = url.searchParams.get('kind') || 'ref';
+  const name = String(req.headers['x-file-name'] || ('upload_' + Date.now())).replace(/[^\w.\- ]/g, '_').slice(0, 120);
+  const buf = await readBody(req, 220 * 1024 * 1024);
+  const dir = store.projFileDir(auth.user, m[1]);
+  const sub = kind === 'kulisse' ? 'kulisse' : (kind === 'audio' ? 'audio' : 'refs');
+  const subDir = path.join(dir, sub);
+  fs.mkdirSync(subDir, { recursive: true });
+  const fname = Date.now().toString(36) + '_' + name;
+  fs.writeFileSync(path.join(subDir, fname), buf);
+
+  const entry = { name, file: sub + '/' + fname, kind: media.kindOf(name), size: buf.length, uploaded: Date.now() };
+  proj.uploads = proj.uploads || { kulisse: [], refs: [], audio: [] };
+  if (kind === 'kulisse') proj.uploads.kulisse = [entry];
+  else if (kind === 'audio') { proj.uploads.audio = [entry]; proj.audio.file = entry.file; }
+  else {
+    const max = CFG.refs_max || 20;
+    if (proj.uploads.refs.length >= max) throw new Error('Max. ' + max + ' Referenzdateien');
+    proj.uploads.refs.push(entry);
+  }
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, entry, project: proj });
+});
+
+// delete one upload entry (file stays on disk — nichts wird gelöscht)
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/unpin$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const b = await readJSON(req);
+  const kind = b.kind === 'kulisse' ? 'kulisse' : (b.kind === 'audio' ? 'audio' : 'refs');
+  proj.uploads[kind] = (proj.uploads[kind] || []).filter((e) => e.file !== b.file);
+  if (kind === 'audio') proj.audio.file = '';
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, project: proj });
+});
+
+// generate pics for all scenes (2 pro Szene, ab 15s 3)
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/generate-pics$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  if (!(proj.scenes || []).length) return json(res, 400, { error: 'Keine Szenen angelegt' });
+  const dir = store.projFileDir(auth.user, m[1]);
+  const out = gen.generatePics(proj, dir, CFG);
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, made: out.made, project: proj });
+});
+
+// generate long video: everything automatic from the generated pics
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/generate-video$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const dir = store.projFileDir(auth.user, m[1]);
+  try {
+    const out = gen.buildVideo(proj, dir, CFG);
+    store.saveProject(auth.user, proj);
+    json(res, 200, { ok: true, ...out, project: proj });
+  } catch (e) { json(res, 400, { error: e.message }); }
+});
+
+// audio analysis (wav exact / mp3 estimated), optional whisper endpoint
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/analyze-audio$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const dir = store.projFileDir(auth.user, m[1]);
+  const rel = proj.audio && proj.audio.file;
+  if (!rel) return json(res, 400, { error: 'Erst Audio hochladen' });
+  const buf = fs.readFileSync(path.join(dir, rel));
+  const analysis = media.analyze(buf, rel);
+  proj.audio.analysis = analysis;
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, analysis, project: proj });
+});
+
+// files (pics, uploads, storyboard) — auth via header or ?token=
+route('GET', /^\/api\/factory\/files\/([\w-]+)\/(.+)$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const dir = store.projFileDir(auth.user, m[1]);
+  const rel = path.normalize(m[2]).replace(/^([.][.][/\\])+/, '');
+  const full = path.join(dir, rel);
+  if (!full.startsWith(dir)) return json(res, 403, { error: 'pfad verboten' });
+  sendFile(res, full);
+});
+
+// ---------- static ----------
+function serveStatic(req, res, url) {
+  let rel = decodeURIComponent(url.pathname);
+  if (rel === '/') rel = '/index.html';
+  const full = path.normalize(path.join(PUB, rel));
+  if (!full.startsWith(PUB)) { json(res, 403, { error: 'pfad verboten' }); return; }
+  sendFile(res, full);
+}
+
+// ---------- server ----------
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  const auth = getAuth(req, url);
+  try {
+    if (url.pathname.startsWith('/api/factory')) {
+      for (const r of routes) {
+        if (r.method !== req.method) continue;
+        const m = url.pathname.match(r.pattern);
+        if (m) { await r.handler(req, res, m, url, auth); return; }
+      }
+      json(res, 404, { error: 'route unbekannt' });
+      return;
+    }
+    serveStatic(req, res, url);
+  } catch (e) {
+    json(res, 400, { error: e.message || 'fehler' });
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`AURA 2.0 · Content Creation Factory — Video Studio`);
+  console.log(`http://${HOST}:${PORT}  (Provider: Bild=${CFG.providers.image.type}, Video=${CFG.providers.video.type})`);
+});

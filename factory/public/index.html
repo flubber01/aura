@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AURA 2.0 · Content Creation Factory — Video Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="logo">AURA <b>2.0</b> <span>· Content Creation Factory — Video Studio</span></div>
+  <div class="proj-bar" id="projBar" hidden>
+    <select id="projSelect"></select>
+    <button id="btnNewProj" class="ghost">+ Neues Projekt</button>
+    <span id="saveDot" class="dot" title="gespeichert"></span>
+  </div>
+  <div class="user-bar">
+    <span id="userChip"></span>
+    <button id="btnLogout" class="ghost" hidden>Logout</button>
+  </div>
+</header>
+
+<!-- ============ LOGIN ============ -->
+<section id="loginView">
+  <div class="login-card">
+    <div class="login-logo">🎬</div>
+    <h1>Video Studio</h1>
+    <p class="sub">Account-gebunden · Projekte bleiben gespeichert · nahtlos zurück nach dem Schließen</p>
+    <input id="loginUser" placeholder="Account-Name" autocomplete="username">
+    <input id="loginPass" type="password" placeholder="Passwort" autocomplete="current-password">
+    <div class="row">
+      <button id="btnLogin" class="primary">Anmelden</button>
+      <button id="btnRegister" class="ghost">Registrieren</button>
+    </div>
+    <div id="loginMsg" class="msg"></div>
+  </div>
+</section>
+
+<!-- ============ STUDIO ============ -->
+<section id="studioView" hidden>
+
+  <aside id="sidebar">
+
+    <div class="panel">
+      <h3>🎨 Style</h3>
+      <div id="styleChips" class="chips"></div>
+      <input id="styleCustom" placeholder="Style-Zusatz z. B. „35 mm Filmkorn, teal-orange"">
+      <div class="field-row">
+        <label>Auflösung
+          <select id="resSel">
+            <option value="854x480">854×480</option>
+            <option value="1280x720" selected>1280×720</option>
+            <option value="1920x1080">1920×1080</option>
+          </select>
+        </label>
+        <label>FPS
+          <select id="fpsSel">
+            <option value="24" selected>24</option>
+            <option value="25">25</option>
+            <option value="30">30</option>
+            <option value="60">60</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>🎥 Kamera-Führung <small>(global, pro Szene überschreibbar)</small></h3>
+      <label>Bewegung <select id="camMovement"></select></label>
+      <label>Winkel <select id="camAngle"></select></label>
+      <label>Objektiv <select id="camLens"></select></label>
+      <label>Licht <select id="camLight"></select></label>
+    </div>
+
+    <div class="panel">
+      <h3>👄 Lipsync & Audio</h3>
+      <div class="chips" id="lipsyncMode">
+        <button data-mode="news" class="chip active">News</button>
+        <button data-mode="musik" class="chip">Musikvideo</button>
+      </div>
+      <textarea id="lipsyncText" rows="4" placeholder="Text bereitstellen — News-Skript oder Songtext. Wird auf die Szenen gelegt (Lippen-Sync)."></textarea>
+      <button id="btnDistribute" class="ghost">Text auf Szenen verteilen</button>
+      <div id="audioBox" class="dropzone small">
+        <span>🎵 Audio-Datei hochladen (wird analysiert)</span>
+        <input type="file" id="audioInput" accept="audio/*" hidden>
+      </div>
+      <div id="audioInfo" class="mini"></div>
+      <div class="field-row">
+        <label>BPM <input id="bpmInput" type="number" min="40" max="240" value="120"></label>
+        <button id="btnAnalyze" class="ghost">Audio analysieren</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>🔌 Provider / API-Endpoints <small>(Platzhalter — Links eintragen)</small></h3>
+      <label>Whisper / whisperflow <input id="epWhisper" placeholder="https://…  (Transkript)"></label>
+      <label>Eigene Stimme / TTS <input id="epVoice" placeholder="https://…  (Stimme einspeisen)"></label>
+      <label>Lipsync-Service <input id="epLipsync" placeholder="https://…"></label>
+      <label>HF-Modell / ZeroGPU <input id="epHF" placeholder="https://…  (HF_TOKEN via Env)"></label>
+      <button id="btnSaveCfg" class="ghost">Endpoints speichern</button>
+      <div id="cfgInfo" class="mini"></div>
+    </div>
+
+    <div class="panel">
+      <h3>🧭 REST-API</h3>
+      <div class="api-list">
+        <code>POST /api/factory/projects/:id/generate-pics</code>
+        <code>POST /api/factory/projects/:id/generate-video</code>
+        <code>POST /api/factory/projects/:id/upload?kind=kulisse|ref|audio</code>
+        <code>POST /api/factory/projects/:id/analyze-audio</code>
+        <code>GET&nbsp; /api/factory/files/:id/…</code>
+      </div>
+    </div>
+
+  </aside>
+
+  <main>
+
+    <div class="panel">
+      <h3>1 · Projekt, Kulisse & Drehbuch</h3>
+      <textarea id="drehbuch" rows="3" placeholder="Drehbuch — was wann wo aussieht und passiert, wie die Szenen aussehen sollen…"></textarea>
+      <div class="upload-row">
+        <div class="dropzone" id="kulisseDrop">
+          <span>🖼️ <b>Kulisse</b> — Hintergrund hochladen</span>
+          <input type="file" id="kulisseInput" accept="image/*" hidden>
+        </div>
+        <div class="dropzone" id="audioDrop2">
+          <span>🎵 <b>Audio</b> — Song / Sprache</span>
+          <input type="file" id="audioInput2" accept="audio/*" hidden>
+        </div>
+      </div>
+      <div class="refs-head">
+        <b>📎 Referenzen</b> — Fotos, Audio, andere Files als Vorlage · <span id="refsCount">0/20</span>
+      </div>
+      <div id="refsGrid" class="refs-grid"></div>
+      <button id="btnRefUpload" class="ghost">+ Referenzdatei(en) hochladen</button>
+      <input type="file" id="refInput" multiple hidden>
+    </div>
+
+    <div class="panel">
+      <h3>2 · Szenen — Clips von <b>1–15 s</b> <span id="totalInfo" class="mini"></span></h3>
+      <p class="hint">Klick auf <b>+ Szene</b> → das nächste Feld erscheint. 30 Klicks = High-End-Long-Video.
+        Pro Szene <b>2 Fotos</b>, ab <b>15 s automatisch 3 Fotos</b> für bessere Verarbeitung in die Videoszene.</p>
+      <div class="row">
+        <button id="btnAddScene" class="primary big">+ Szene</button>
+        <button id="btnAdd10" class="ghost">+10 Szenen</button>
+        <button id="btnPlan3" class="ghost">3-Min-Plan (30 × 6 s)</button>
+      </div>
+      <div id="sceneList"></div>
+    </div>
+
+    <div class="panel">
+      <h3>3 · Produktion</h3>
+      <div class="row">
+        <button id="btnGenPics" class="action">📸 &nbsp;GENERATE PICS</button>
+        <button id="btnGenVideo" class="action alt">🎬 &nbsp;GENERATE LONG VIDEO</button>
+      </div>
+      <div id="prodStatus" class="mini"></div>
+      <div id="playerBox" hidden>
+        <div id="playerWrap">
+          <div id="player"></div>
+          <div id="sceneLabel"></div>
+        </div>
+        <div id="timeline"><div id="tlProgress"></div></div>
+        <div class="row">
+          <button id="btnPlay" class="primary">▶ Play</button>
+          <button id="btnRestart" class="ghost">⏮</button>
+          <span id="timeInfo" class="mini"></span>
+          <span class="spacer"></span>
+          <a id="storyboardLink" target="_blank" class="link">Storyboard öffnen</a>
+          <a id="manifestLink" class="link">manifest.json</a>
+          <a id="renderLink" class="link">render.sh</a>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>

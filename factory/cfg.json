@@ -1,0 +1,53 @@
+{
+  "app": "AURA 2.0 · Content Creation Factory — Video Studio",
+  "port": 8787,
+  "refs_max": 20,
+  "scene_sec": { "min": 1, "max": 15, "photos": 2, "photos_long": 3, "long_at": 15 },
+  "styles": [
+    { "id": "ultra", "label": "Ultra Realistisch", "palette": ["#0d1b2a", "#415a77", "#e0e1dd"] },
+    { "id": "cyberpunk", "label": "Cyberpunk", "palette": ["#12042b", "#7b2ff7", "#00f0ff"] },
+    { "id": "cinematic", "label": "Cinematic", "palette": ["#1b1b1f", "#4a3f6b", "#f4a259"] },
+    { "id": "anime", "label": "Anime", "palette": ["#141e46", "#ff6fae", "#ffe36e"] },
+    { "id": "noir", "label": "Film Noir", "palette": ["#0a0a0a", "#3a3a3a", "#d0d0d0"] },
+    { "id": "doku", "label": "Dokumentarisch", "palette": ["#12261e", "#3e7c59", "#d8c99b"] },
+    { "id": "neon", "label": "Neon Dreams", "palette": ["#17002b", "#ff2e97", "#22e1ff"] },
+    { "id": "retro", "label": "Retro Film", "palette": ["#2b1d0e", "#a0522d", "#ffd9a0"] },
+    { "id": "fantasy", "label": "Fantasy", "palette": ["#101b3a", "#2e8b8b", "#f2e2a8"] },
+    { "id": "werbung", "label": "Werbe-Look", "palette": ["#f0efe9", "#c9a227", "#151515"] }
+  ],
+  "camera": {
+    "movement": ["statisch", "pan", "tilt", "dolly", "zoom", "orbit", "handheld", "crane"],
+    "angle": ["eye-level", "low", "high", "dutch", "birds-eye", "over-shoulder"],
+    "lens": ["18mm", "24mm", "35mm", "50mm", "85mm", "135mm"],
+    "light": ["golden-hour", "blau", "neon", "nacht", "studio", "gegenlicht", "regen"]
+  },
+  "providers": {
+    "image": {
+      "type": "placeholder",
+      "label": "Bild-Generator",
+      "endpoint": "",
+      "model": "Lightricks/LTX-Video",
+      "hf_token_env": "HF_TOKEN"
+    },
+    "video": {
+      "type": "preview",
+      "label": "Video-Export",
+      "endpoint": "",
+      "ffmpeg": true
+    },
+    "whisper": {
+      "label": "Whisper / whisperflow (Audio-Analyse + Transkript)",
+      "endpoint": "",
+      "model": "whisper-1"
+    },
+    "voice": {
+      "label": "Eigene Stimme / TTS einspeisen",
+      "endpoint": "",
+      "voice": "default"
+    },
+    "lipsync": {
+      "label": "Lipsync-Service (optional)",
+      "endpoint": ""
+    }
+  }
+}
