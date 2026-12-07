@@ -7,7 +7,11 @@
 <meta name="theme-color" content="#0b0b0b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261207a">
+<style>
+  /* Sicherheitsregel direkt im Dokument: hidden MUSS gewinnen (egal was der Cache liefert) */
+  [hidden] { display: none !important; }
+</style>
 </head>
 <body>
 
@@ -728,6 +732,18 @@
   </div>
 </div>
 
-<script src="app.js"></script>
+<script src="app.js?v=20261207a"></script>
+<script>
+  /* Modal-Absicherung inline (funktioniert auch bei gecachtem app.js) */
+  document.addEventListener('click', function (e) {
+    var bd = e.target.closest('.modal-backdrop');
+    if (bd && e.target === bd) { bd.hidden = true; return; }
+    var b = e.target.closest('#btnCloseMedia,#btnCloseVersions,#btnCloseSettings,#btnCloseHelp');
+    if (b) { var m = b.closest('.modal-backdrop'); if (m) m.hidden = true; }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop').forEach(function (m) { m.hidden = true; });
+  });
+</script>
 </body>
 </html>
