@@ -11,6 +11,8 @@ const Store = require('./lib/store');
 const gen = require('./lib/gen');
 const media = require('./lib/media');
 const zipMod = require('./lib/zip');
+const renderMod = require('./lib/render');
+const renderJobs = {};
 
 const ROOT = __dirname;
 const PUB = path.join(ROOT, 'public');
@@ -90,7 +92,12 @@ route('PUT', /^\/api\/factory\/cfg$/, async (req, res, m, url, auth) => {
 
 route('POST', /^\/api\/factory\/register$/, async (req, res) => {
   const b = await readJSON(req);
-  json(res, 200, store.register(b.user, b.pass));
+  const r = store.register(b.user, b.pass);
+  if (b.invite) {
+    const j = store.joinTeam(r.user, b.invite);
+    if (j.team) r.team = { name: j.team.name, invite: j.team.invite };
+  }
+  json(res, 200, r);
 });
 route('POST', /^\/api\/factory\/login$/, async (req, res) => {
   const b = await readJSON(req);
@@ -361,6 +368,15 @@ route('GET', /^\/api\/factory\/persona-files\/([\w-]+)\/(.+)$/, async (req, res,
 
 // ---- Easy Bind-In: Pipes & Tokens — Preflight verhindert Fehler/Abbrüche ----
 async function probeBinding(id) {
+  if (id === 'ffmpeg') {
+    const r = await renderMod.probeFFmpeg(CFG);
+    return { id, ok: r.ok, detail: r.info };
+  }
+  if (id === 'svg2png') {
+    const tool = path.join(__dirname, 'tools', 'svg2png.js');
+    const ok = fs.existsSync(tool);
+    return { id, ok, detail: ok ? 'SVG→PNG-Werkzeug (resvg) bereit' : 'tools/svg2png.js fehlt' };
+  }
   const meta = (CFG.bindings || {})[id] || {};
   const target = meta.endpoint;
   if (!target) return { id, ok: false, detail: 'kein Endpoint gesetzt' };
@@ -450,6 +466,110 @@ route('GET', /^\/api\/factory\/projects\/([\w-]+)\/export\.zip$/, async (req, re
     'Content-Length': buf.length
   });
   res.end(buf);
+});
+
+// ---------- echtes MP4-Rendering (ffmpeg-Bind) ----------
+route('GET', /^\/api\/factory\/ffmpeg-probe$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  json(res, 200, await renderMod.probeFFmpeg(CFG));
+});
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/export-video$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const jobKey = auth.user + ':' + proj.id;
+  if (renderJobs[jobKey] && renderJobs[jobKey].status === 'running') return json(res, 202, renderJobs[jobKey]);
+  const dir = store.projFileDir(auth.user, proj.id);
+  try { gen.buildVideo(proj, dir, CFG); store.saveProject(auth.user, proj); } catch (e) { /* manifest optional */ }
+  renderJobs[jobKey] = { status: 'running', progress: 0, phase: 'frames' };
+  renderMod.renderVideo(proj, CFG, auth.user, dir, (j) => {
+    renderJobs[jobKey] = Object.assign({}, j);
+    if (j.status !== 'running') {
+      try {
+        const fresh = store.loadProject(auth.user, proj.id);
+        if (fresh) {
+          fresh.production = fresh.production || {};
+          fresh.production.render = { status: j.status, file: j.file || '', error: j.error || '', at: Date.now() };
+          if (j.status === 'done') fresh.production.videoDone = true;
+          store.saveProject(auth.user, fresh);
+        }
+      } catch (e) { /* egal */ }
+    }
+  }, { burn: url.searchParams.get('burn') === '1' });
+  json(res, 202, { ok: true, status: 'running' });
+});
+route('GET', /^\/api\/factory\/projects\/([\w-]+)\/export-status$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  json(res, 200, renderJobs[auth.user + ':' + m[1]] || { status: 'idle' });
+});
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/burn-subs$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  json(res, 200, await renderMod.burnSubs(proj, CFG, store.projFileDir(auth.user, proj.id)));
+});
+
+// ---------- Projekte löschen / duplizieren ----------
+route('DELETE', /^\/api\/factory\/projects\/([\w-]+)$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  json(res, 200, { ok: store.deleteProject(auth.user, m[1]) });
+});
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/duplicate$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const p = store.duplicateProject(auth.user, m[1]);
+  if (!p) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  json(res, 200, p);
+});
+
+// ---------- Teams ----------
+route('GET', /^\/api\/factory\/team$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const team = store.teamOf(auth.user);
+  if (!team) return json(res, 200, { team: null, members: [], shared: [] });
+  const members = team.members.map((u) => ({ user: u, role: u === team.owner ? 'owner' : 'member', projects: store.listProjects(u).length }));
+  const shared = [];
+  for (const u of team.members) {
+    if (u === auth.user) continue;
+    for (const p of store.listProjects(u)) {
+      if (p.shared) shared.push(Object.assign({}, p, { owner: u }));
+    }
+  }
+  json(res, 200, { team, members, shared });
+});
+route('POST', /^\/api\/factory\/team\/create$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  json(res, 200, { team: store.createTeam(auth.user, b.name) });
+});
+route('POST', /^\/api\/factory\/team\/join$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  json(res, 200, store.joinTeam(auth.user, b.invite));
+});
+route('POST', /^\/api\/factory\/team\/share$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  const proj = store.loadProject(auth.user, b.projectId);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  proj.shared = !!b.shared;
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, shared: proj.shared });
+});
+route('POST', /^\/api\/factory\/team\/copy-project$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  const src = store.loadProject(b.owner, b.projectId);
+  if (!src || !src.shared) return json(res, 404, { error: 'Projekt nicht gefunden oder nicht geteilt' });
+  const copy = JSON.parse(JSON.stringify(src));
+  copy.id = 'p' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+  copy.name = src.name + ' (Team-Kopie)';
+  copy.shared = false;
+  (copy.scenes || []).forEach((s) => { s.pics = []; s.picsB = []; });
+  copy.production = { picsDone: false, videoDone: false };
+  json(res, 200, store.saveProject(auth.user, copy));
 });
 
 // files (pics, uploads, storyboard) — auth via header or ?token=

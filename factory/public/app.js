@@ -36,8 +36,9 @@ function fileUrl(rel) {
 async function doAuth(register) {
   const user = $('#loginUser').value.trim();
   const pass = $('#loginPass').value;
+  const invite = ($('#inviteCode') && $('#inviteCode').value.trim()) || '';
   try {
-    const r = await api(register ? '/register' : '/login', { method: 'POST', body: { user, pass } });
+    const r = await api(register ? '/register' : '/login', { method: 'POST', body: { user, pass, invite } });
     state.token = r.token;
     state.user = r.user;
     localStorage.setItem('aura2_token', r.token);
@@ -63,13 +64,22 @@ async function enterStudio() {
 function showHome() {
   $('#homeView').hidden = false;
   $('#studioView').hidden = true;
+  $('#projDashboard').hidden = true;
   $('#projBar').hidden = true;
   renderHome();
 }
 function showStudio() {
   $('#homeView').hidden = true;
   $('#studioView').hidden = false;
+  $('#projDashboard').hidden = true;
   $('#projBar').hidden = false;
+}
+function showProjectsDash() {
+  $('#homeView').hidden = true;
+  $('#studioView').hidden = true;
+  $('#projDashboard').hidden = false;
+  $('#projBar').hidden = false;
+  renderProjDashboard();
 }
 function logout() {
   localStorage.removeItem('aura2_token');
@@ -223,6 +233,11 @@ function renderSchnitt() {
   $('#fadeColor').value = f.color || '#000000';
   $('#brollSel').value = String(state.project.broll || 0);
   $('#capBurn').checked = !!(state.project.captions && state.project.captions.burn);
+  const shBtn = $('#btnShare');
+  if (shBtn) {
+    shBtn.textContent = state.project.shared ? '👥 Im Team geteilt — klicken zum Aufheben' : '👥 Mit Team teilen';
+    $('#shareState').textContent = state.project.shared ? 'sichtbar für dein Team' : '';
+  }
 }
 
 function renderUploads() {
@@ -1563,6 +1578,104 @@ async function analyzeAudio() {
 }
 
 // ---------------- boot ----------------
+// ---------------- Projekte-Dashboard (Vorschau-Kacheln) ----------------
+function thumbUrlFor(p) {
+  return p.thumb ? `${API}/files/${p.id}/${p.thumb}?token=${encodeURIComponent(state.token)}` : '';
+}
+function projTile(p, owner) {
+  const t = owner ? '' : thumbUrlFor(p);
+  return `
+  <div class="proj-tile">
+    <div class="proj-thumb" ${owner ? '' : `data-open="${p.id}"`}>
+      ${t ? `<img src="${t}">` : `<div class="ph">${attr((p.name || '?').slice(0, 1))}</div>`}
+      ${p.videoDone ? '<span class="badge">🎬 fertig</span>' : (p.picsDone ? '<span class="badge">📸 Bilder</span>' : '')}
+    </div>
+    <b>${attr(p.name)}</b>
+    <div class="mini">${p.scenes || 0} Szenen · ${Math.round(p.duration || 0)}s${p.format ? ' · ' + attr(p.format) : ''}${owner ? ' · von ' + attr(owner) : ''}</div>
+    <div class="row" style="margin-top:8px">
+      ${owner
+        ? `<button class="ghost" data-copy="${p.id}" data-owner="${attr(owner)}">Als Kopie öffnen</button>`
+        : `<button class="primary" data-open="${p.id}">Öffnen</button>
+         <button class="ghost" data-dup="${p.id}" title="Projekt duplizieren">Duplizieren</button>
+         <button class="ghost" data-del="${p.id}" title="Projekt löschen">Löschen</button>`}
+    </div>
+  </div>`;
+}
+async function renderProjDashboard() {
+  try {
+    const j = await api('/projects');
+    state.projects = j.projects || [];
+    $('#projTiles').innerHTML = state.projects.map((p) => projTile(p, null)).join('') || '<div class="mini">Noch keine Projekte — „+ Neues Projekt".</div>';
+    const t = await api('/team').catch(() => ({ shared: [] }));
+    $('#teamTiles').innerHTML = (t.shared || []).map((p) => projTile(p, p.owner)).join('') ||
+      '<div class="mini">Keine geteilten Team-Projekte. Im Studio über „👥 Mit Team teilen" freigeben.</div>';
+  } catch (e) {
+    $('#projTiles').innerHTML = '<div class="mini">Fehler: ' + attr(e.message) + '</div>';
+  }
+}
+
+// ---------------- Team ----------------
+async function renderTeamPanel() {
+  const box = $('#teamInfo');
+  try {
+    const t = await api('/team');
+    if (t.team) {
+      box.innerHTML = `<b>${attr(t.team.name)}</b> · Team-Code: <code>${attr(t.team.invite)}</code> <button class="ghost" id="btnCopyInvite">Kopieren</button>`;
+      $('#teamSetup').style.display = 'none';
+      $('#teamJoinRow').style.display = 'none';
+      $('#teamMembers').innerHTML = (t.members || []).map((m) => `<div class="member-row"><b>${attr(m.user)}</b><span class="mini">${m.role === 'owner' ? '👑 Admin' : 'Mitglied'} · ${m.projects} Projekte</span></div>`).join('');
+      const ci = $('#btnCopyInvite');
+      if (ci) ci.addEventListener('click', () => { try { navigator.clipboard.writeText(t.team.invite); ci.textContent = 'Kopiert ✓'; } catch (e) { /* egal */ } });
+    } else {
+      box.textContent = 'Kein Team — erstellen oder per Code beitreten.';
+    }
+  } catch (e) {
+    box.textContent = 'Team-Info nicht erreichbar.';
+  }
+}
+
+// ---------------- echtes MP4-Rendering ----------------
+function pollRender() {
+  if (state._renderTimer) clearInterval(state._renderTimer);
+  state._renderTimer = setInterval(async () => {
+    try {
+      const s = await api(`/projects/${state.project.id}/export-status`);
+      const wrap = $('#renderBarWrap');
+      if (s.status === 'running') {
+        wrap.style.display = 'block';
+        $('#renderBar').style.width = Math.round((s.progress || 0) * 100) + '%';
+        $('#renderProgress').style.color = '';
+        $('#renderProgress').textContent = 'Rendere MP4 … ' + Math.round((s.progress || 0) * 100) + '%' +
+          (s.phase === 'frames' ? ' (Frames)' : s.phase === 'encode' ? ' (Encoding)' : '');
+      } else if (s.status === 'done') {
+        clearInterval(state._renderTimer);
+        wrap.style.display = 'block';
+        $('#renderBar').style.width = '100%';
+        $('#renderProgress').style.color = 'var(--ok)';
+        $('#renderProgress').textContent = 'MP4 fertig ✓';
+        $('#renderDownload').innerHTML = `<a class="link" href="${fileUrl(s.file)}" target="_blank">🎬 ${attr(s.file)} herunterladen</a>`;
+      } else if (s.status === 'error') {
+        clearInterval(state._renderTimer);
+        $('#renderProgress').style.color = 'var(--err)';
+        $('#renderProgress').textContent = 'Render-Fehler: ' + attr(s.error || 'unbekannt');
+      }
+    } catch (e) { /* nächste Runde */ }
+  }, 1000);
+}
+async function startRender(burn) {
+  const st = $('#renderProgress');
+  st.style.color = '';
+  st.textContent = 'Render startet … (SVG→PNG + ffmpeg)';
+  $('#renderDownload').innerHTML = '';
+  try {
+    await api(`/projects/${state.project.id}/export-video` + (burn ? '?burn=1' : ''), { method: 'POST' });
+    pollRender();
+  } catch (e) {
+    st.style.color = 'var(--err)';
+    st.textContent = e.message;
+  }
+}
+
 function bind() {
   $('#btnLogin').addEventListener('click', () => doAuth(false));
   $('#btnRegister').addEventListener('click', () => doAuth(true));
@@ -1805,7 +1918,7 @@ function bind() {
   };
   $('#suiteGrid').addEventListener('click', bindClick);
   $('#gpuGrid').addEventListener('click', bindClick);
-  $('#btnAnalyze').addEventListener('click', () => renderAnalysis('view'));
+  $('#btnContentAnalyze').addEventListener('click', () => renderAnalysis('view'));
   $('#btnDrehbuchUpload').addEventListener('click', () => $('#drehbuchInput').click());
   $('#drehbuchInput').addEventListener('change', () => {
     const f = $('#drehbuchInput').files && $('#drehbuchInput').files[0];
@@ -1913,7 +2026,72 @@ function bind() {
   $('#bpmInput').addEventListener('change', (e) => { state.project.audio.bpm = parseInt(e.target.value, 10) || 120; touch(); });
   $('#btnAnalyze').addEventListener('click', analyzeAudio);
   $('#btnSaveCfg').addEventListener('click', saveCfg);
-  $('#btnSettings').addEventListener('click', () => { $('#settingsModal').hidden = false; });
+  $('#btnSettings').addEventListener('click', () => { $('#settingsModal').hidden = false; renderTeamPanel(); });
+  $('#btnProjects').addEventListener('click', showProjectsDash);
+  $('#btnDashStudio').addEventListener('click', showStudio);
+  $('#btnDashNew').addEventListener('click', async () => { await newProject(); showStudio(); });
+  $('#projDashboard').addEventListener('click', async (e) => {
+    const open = e.target.dataset.open, del = e.target.dataset.del, dup = e.target.dataset.dup, copy = e.target.dataset.copy;
+    try {
+      if (open) { await openProject(open); showStudio(); }
+      else if (del) {
+        if (confirm('Projekt wirklich löschen? Das kann nicht rückgängig gemacht werden.')) {
+          await api('/projects/' + del, { method: 'DELETE' });
+          await renderProjDashboard();
+          await loadProjects();
+        }
+      } else if (dup) {
+        await api('/projects/' + dup + '/duplicate', { method: 'POST' });
+        await renderProjDashboard();
+        await loadProjects();
+      } else if (copy) {
+        await api('/team/copy-project', { method: 'POST', body: { owner: e.target.dataset.owner, projectId: copy } });
+        await renderProjDashboard();
+        await loadProjects();
+      }
+    } catch (err) { alert(err.message); }
+  });
+  $('#btnTeamCreate').addEventListener('click', async () => {
+    try {
+      await api('/team/create', { method: 'POST', body: { name: $('#teamName').value } });
+      renderTeamPanel();
+    } catch (e) { alert(e.message); }
+  });
+  $('#btnTeamJoin').addEventListener('click', async () => {
+    try {
+      const r = await api('/team/join', { method: 'POST', body: { invite: $('#teamInvite').value } });
+      if (r.error) alert(r.error);
+      else renderTeamPanel();
+    } catch (e) { alert(e.message); }
+  });
+  $('#btnShare').addEventListener('click', async () => {
+    const nv = !state.project.shared;
+    state.project.shared = nv;
+    touch();
+    try { await api('/team/share', { method: 'POST', body: { projectId: state.project.id, shared: nv } }); } catch (e) { /* egal */ }
+    renderAll();
+  });
+  $('#btnRenderMP4').addEventListener('click', () => startRender(false));
+  $('#btnRenderBurn').addEventListener('click', () => startRender(true));
+  $('#btnBurnSubs').addEventListener('click', async () => {
+    const st = $('#renderProgress');
+    st.style.color = '';
+    st.textContent = 'Brenne Untertitel ein …';
+    try {
+      const r = await api(`/projects/${state.project.id}/burn-subs`, { method: 'POST' });
+      if (r.status === 'done') {
+        st.style.color = 'var(--ok)';
+        st.textContent = 'Untertitel eingebrannt ✓';
+        $('#renderDownload').innerHTML = `<a class="link" href="${fileUrl(r.file)}" target="_blank">🔤 ${attr(r.file)} herunterladen</a>`;
+      } else {
+        st.style.color = 'var(--err)';
+        st.textContent = 'Fehler: ' + attr(r.error || '');
+      }
+    } catch (e) {
+      st.style.color = 'var(--err)';
+      st.textContent = e.message;
+    }
+  });
   $('#btnCloseSettings').addEventListener('click', () => { $('#settingsModal').hidden = true; });
   $('#settingsModal').addEventListener('click', (e) => {
     if (e.target === e.currentTarget) e.currentTarget.hidden = true;

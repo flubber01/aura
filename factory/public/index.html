@@ -13,6 +13,7 @@
   <div class="proj-bar" id="projBar" hidden>
     <select id="projSelect"></select>
     <button id="btnNewProj" class="ghost">+ Neues Projekt</button>
+    <button id="btnProjects" class="ghost">🗂 Projekte</button>
     <span id="saveDot" class="dot" title="gespeichert"></span>
   </div>
   <div class="user-bar">
@@ -23,6 +24,18 @@
   </div>
 </header>
 
+<!-- ============ PROJEKTE-DASHBOARD (Vorschau-Kacheln) ============ -->
+<section id="projDashboard" hidden>
+  <h2 class="panel-title">🗂 Deine Projekte</h2>
+  <div class="proj-tiles" id="projTiles"></div>
+  <h2 class="panel-title" style="margin-top:20px">👥 Team — geteilte Projekte</h2>
+  <div class="proj-tiles" id="teamTiles"></div>
+  <div class="row" style="margin-top:16px">
+    <button id="btnDashNew" class="primary">+ Neues Projekt</button>
+    <button id="btnDashStudio" class="ghost">◀ Zurück zum Studio</button>
+  </div>
+</section>
+
 <!-- ============ LOGIN ============ -->
 <section id="loginView">
   <div class="login-card">
@@ -31,6 +44,7 @@
     <p class="sub">Account-gebunden · Projekte bleiben gespeichert · nahtlos zurück nach dem Schließen</p>
     <input id="loginUser" placeholder="Account-Name" autocomplete="username">
     <input id="loginPass" type="password" placeholder="Passwort" autocomplete="current-password">
+    <input id="inviteCode" placeholder="Team-Code (optional — für gemeinsames Arbeiten)">
     <div class="row">
       <button id="btnLogin" class="primary">Anmelden</button>
       <button id="btnRegister" class="ghost">Registrieren</button>
@@ -183,6 +197,10 @@
         <button id="btnGoogleImport" class="ghost">📥 Aus Google Drive / Galerie importieren</button>
         <span class="mini">Vorlagen-Material — Bridge-Endpoint auf der Startseite binden</span>
       </div>
+      <div class="row">
+        <button id="btnShare" class="ghost">👥 Mit Team teilen</button>
+        <span id="shareState" class="mini"></span>
+      </div>
       <textarea id="drehbuch" rows="3" placeholder="Drehbuch — was wann wo aussieht und passiert, wie die Szenen aussehen sollen…"></textarea>
       <div class="row">
         <button id="btnDrehbuchUpload" class="ghost">＋ Drehbuch vom Gerät laden (.txt/.md)</button>
@@ -261,7 +279,7 @@
       <div class="row">
         <button id="btnGenPics" class="action">📸 &nbsp;GENERATE PICS<span class="help" data-tip="Schritt 1: Aus Text/Vorlagen werden 2–3 Fotos pro Szene entwickelt (Style, Kamera, Cast mit Face-Lock).">?</span></button>
         <button id="btnGenVideo" class="action alt">🎬 &nbsp;GENERATE LONG VIDEO<span class="help" data-tip="Schritt 2: Alle 1–15-s-Clips werden nahtlos verkettet — mit Übergängen, Effekten und perfektem Fade-Out. Ohne Nachbessern.">?</span></button>
-        <button id="btnAnalyze" class="ghost">🔍 Content-Analyse<span class="help" data-tip="Bewertung 1–10 Sterne: wie gut der Output wird — plus Liste, was noch fehlt. Läuft auch automatisch vor der Generierung.">?</span></button>
+        <button id="btnContentAnalyze" class="ghost">🔍 Content-Analyse<span class="help" data-tip="Bewertung 1–10 Sterne: wie gut der Output wird — plus Liste, was noch fehlt. Läuft auch automatisch vor der Generierung.">?</span></button>
       </div>
       <div id="prodStatus" class="mini"></div>
       <div class="row">
@@ -327,6 +345,18 @@
       </div>
     </div>
 
+      <div class="panel" style="margin-top:12px">
+        <h3>🎞 Echtes MP4-Rendering<span class="help" data-tip="Rendert echte MP4-Dateien über den ffmpeg-Bind: Ken-Burns-Zoom pro Foto, Übergänge, Fade-In/Out, Audio-Mix und optional eingebrannte Untertitel. Den ffmpeg-Pfad unter ⚙️ → Bindings eintragen.">?</span></h3>
+        <div class="row">
+          <button id="btnRenderMP4" class="primary">🎬 Als MP4 rendern (echt)</button>
+          <button id="btnRenderBurn" class="ghost">🎬 MP4 + Untertitel einbrennen</button>
+          <button id="btnBurnSubs" class="ghost">🔤 Untertitel nachträglich einbrennen</button>
+        </div>
+        <div id="renderProgress" class="mini" style="margin-top:8px"></div>
+        <div class="bar-wrap" id="renderBarWrap" style="display:none"><div id="renderBar"></div></div>
+        <div id="renderDownload"></div>
+      </div>
+
   </main>
 </section>
 
@@ -358,6 +388,20 @@
       <h3>📤 Posting &amp; Teilen</h3>
       <div id="postingEndpoints"></div>
       <div class="mini">Ohne Endpoint öffnet der Button die Plattform-Seite; mit Endpoint (z. B. n8n-Webhook) wird direkt gepostet.</div>
+    </div>
+
+    <div class="panel">
+      <h3>👥 Team<span class="help" data-tip="Gemeinsam arbeiten: Team erstellen, Team-Code teilen, Mitglieder sehen geteilte Projekte und öffnen sie als eigene Kopie.">?</span></h3>
+      <div id="teamInfo" class="mini">Kein Team — erstellen oder per Code beitreten.</div>
+      <div class="field-row" id="teamSetup" style="margin-top:8px">
+        <label>Team-Name <input id="teamName" placeholder="z.B. Crew Studio 47"></label>
+        <button id="btnTeamCreate" class="ghost">Team erstellen</button>
+      </div>
+      <div class="field-row" id="teamJoinRow">
+        <label>Team-Code <input id="teamInvite" placeholder="Code vom Team"></label>
+        <button id="btnTeamJoin" class="ghost">Beitreten</button>
+      </div>
+      <div id="teamMembers"></div>
     </div>
 
     <div class="panel">

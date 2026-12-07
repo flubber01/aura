@@ -72,6 +72,9 @@ class Store {
             updated: p.updated || 0,
             scenes: (p.scenes || []).length,
             thumb: p.thumb || null,
+            format: p.format || '',
+            duration: (p.scenes || []).reduce((a, s) => a + (s.duration || 0), 0),
+            shared: !!p.shared,
             picsDone: !!(p.production && p.production.picsDone),
             videoDone: !!(p.production && p.production.videoDone)
           };
@@ -117,6 +120,7 @@ class Store {
       vibe: '',
       cast: [],
       format: 'youtube',
+      shared: false,
       fade: { in: 1.2, out: 2.5, color: '#000000' },
       fxGlobal: [],
       production: { picsDone: false, videoDone: false }
@@ -203,6 +207,69 @@ class Store {
     list.push(tpl);
     this._write(this.templateFile(user), list);
     return tpl;
+  }
+
+  // ---- Projekte: löschen / duplizieren ----
+  deleteProject(user, id) {
+    const p = this.loadProject(user, id);
+    if (!p) return false;
+    try { fs.rmSync(path.join(this.userDir(user), 'projects', id + '.json'), { force: true }); } catch (e) { /* egal */ }
+    try { fs.rmSync(path.join(this.userDir(user), 'files', id), { recursive: true, force: true }); } catch (e) { /* egal */ }
+    return true;
+  }
+  duplicateProject(user, id, nameSuffix) {
+    const p = this.loadProject(user, id);
+    if (!p) return null;
+    const copy = JSON.parse(JSON.stringify(p));
+    copy.id = 'p' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+    copy.name = String(p.name || 'Projekt') + (nameSuffix || ' (Kopie)');
+    copy.production = { picsDone: false, videoDone: false };
+    copy.shared = false;
+    // Bilder mitkopieren
+    const srcDir = this.projFileDir(user, id);
+    const dstDir = this.projFileDir(user, copy.id);
+    try {
+      for (const f of fs.readdirSync(path.join(srcDir, 'pics'))) {
+        fs.copyFileSync(path.join(srcDir, 'pics', f), path.join(dstDir, 'pics', f));
+      }
+    } catch (e) { /* keine Pics vorhanden */ }
+    (copy.scenes || []).forEach((s) => { s.pics = []; s.picsB = []; });
+    return this.saveProject(user, copy);
+  }
+
+  // ---- Teams (invite-basiert) ----
+  teamsFile() { return path.join(this.data, 'teams.json'); }
+  _loadTeams() { return this._read(this.teamsFile(), { teams: {} }); }
+  _saveTeams(t) { this._write(this.teamsFile(), t); }
+  setUserMeta(user, patch) {
+    if (!this._users[user]) return null;
+    Object.assign(this._users[user], patch);
+    this._write(this.usersFile, this._users);
+    return this._users[user];
+  }
+  createTeam(owner, name) {
+    const t = this._loadTeams();
+    const id = 'tm' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex');
+    const invite = crypto.randomBytes(4).toString('hex').toUpperCase();
+    t.teams[id] = { id, name: String(name || (owner + 's Team')).slice(0, 40), invite, owner, members: [owner], created: Date.now() };
+    this._saveTeams(t);
+    this.setUserMeta(owner, { teamId: id });
+    return t.teams[id];
+  }
+  joinTeam(user, invite) {
+    const t = this._loadTeams();
+    const code = String(invite || '').trim().toUpperCase();
+    const team = Object.values(t.teams).find((x) => x.invite === code);
+    if (!team) return { error: 'Ungültiger Team-Code' };
+    if (!team.members.includes(user)) team.members.push(user);
+    this._saveTeams(t);
+    this.setUserMeta(user, { teamId: team.id });
+    return { team };
+  }
+  teamOf(user) {
+    const u = this._users[user];
+    if (!u || !u.teamId) return null;
+    return this._loadTeams().teams[u.teamId] || null;
   }
 }
 

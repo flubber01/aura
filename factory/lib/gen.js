@@ -271,7 +271,13 @@ function buildVideo(project, filesDir, cfg) {
   };
   fs.writeFileSync(path.join(filesDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
   fs.writeFileSync(path.join(filesDir, 'storyboard.html'), storyboardHTML(project, manifest));
-  fs.writeFileSync(path.join(filesDir, 'render.sh'), renderScript(manifest));
+  let rs = renderScript(manifest);
+  try {
+    // echter Exportplan: SVG→PNG + ffmpeg (identisch zum Render-Button)
+    const plan = require('./render').buildPlan(project, cfg, null, filesDir, {});
+    rs = plan.script;
+  } catch (e) { /* Offline-Skript bleibt */ }
+  fs.writeFileSync(path.join(filesDir, 'render.sh'), rs);
 
   project.production = project.production || {};
   project.production.videoDone = true;
@@ -415,4 +421,4 @@ ${cast ? `<text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.88)}" fill="#f
 </svg>`;
 }
 
-module.exports = { generatePics, buildVideo, photoCount, styleOf, makePicSVG, makeThumbSVG };
+module.exports = { generatePics, buildVideo, photoCount, styleOf, makePicSVG, makeThumbSVG, captionParts };

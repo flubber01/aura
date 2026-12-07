@@ -927,6 +927,10 @@
     }
   ],
   "bindings": {
+    "ffmpeg": {
+      "path": "/home/user/tools/ffmpeg"
+    },
+    "svg2png": {},
     "n8n_webhook": {
       "endpoint": "",
       "token": ""
