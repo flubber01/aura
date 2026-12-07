@@ -53,11 +53,23 @@
     <input id="loginUser" placeholder="Account-Name" autocomplete="username">
     <input id="loginPass" type="password" placeholder="Passwort" autocomplete="current-password">
     <input id="inviteCode" placeholder="Team-Code (optional — für gemeinsames Arbeiten)">
+    <div class="row" style="margin:6px 0">
+      <button id="btnFillTest" class="ghost mini">🧪 Test-Zugang einsetzen<span class="help" data-tip="Füllt die Test-Zugangsdaten ein (studio-test / test1234) — praktisch zum Ausprobieren.">?</span></button>
+      <button id="btnShowPass" class="ghost mini">👁 Passwort zeigen</button>
+    </div>
     <div class="row">
       <button id="btnLogin" class="primary">Anmelden<span class="help" data-tip="Mit Account-Name + Passwort anmelden.">?</span></button>
       <button id="btnRegister" class="ghost">Registrieren<span class="help" data-tip="Neuen Account anlegen. Mit Team-Code (optional) direkt dem Team beitreten.">?</span></button>
     </div>
     <div id="loginMsg" class="msg"></div>
+    <div class="login-sep">oder anmelden mit</div>
+    <div class="oauth-row">
+      <button class="oauth-btn" data-oauth="google">🔴 Google</button>
+      <button class="oauth-btn" data-oauth="github">⚫ GitHub</button>
+      <button class="oauth-btn" data-oauth="microsoft">🟦 Microsoft</button>
+      <button class="oauth-btn" data-oauth="apple">🍎 Apple</button>
+    </div>
+    <div class="mini" style="margin-top:10px">Noch nicht eingerichtet? Einmalig Client-ID/Secret unter <b>⚙️ → „Social-Login (OAuth)"</b> hinterlegen — danach funktionieren die Buttons sofort.</div>
   </div>
 </section>
 
@@ -670,6 +682,16 @@
         <button id="btnApiTok" class="ghost">Token erzeugen</button>
       </div>
       <div id="apiTokList" class="mini"></div>
+    </div>
+
+    <div class="panel">
+      <h3>🔐 Social-Login (OAuth)<span class="help" data-tip="Login mit Google, GitHub, Microsoft oder Apple. Einmalig Client-ID + Secret des jeweiligen Providers hinterlegen — die Buttons auf dem Login-Screen werden dann aktiv.">?</span></h3>
+      <div class="mini" style="margin-bottom:8px">Redirect-URI für das Provider-Setup: <code id="oauthRedirectUri">…</code></div>
+      <div class="field-row"><label>Google Client-ID <input id="oa_google_id" placeholder="…apps.googleusercontent.com"></label><label>Secret <input id="oa_google_secret" type="password"></label></div>
+      <div class="field-row"><label>GitHub Client-ID <input id="oa_github_id" placeholder="OAuth App"></label><label>Secret <input id="oa_github_secret" type="password"></label></div>
+      <div class="field-row"><label>Microsoft Client-ID <input id="oa_microsoft_id" placeholder="App-Registrierung"></label><label>Secret <input id="oa_microsoft_secret" type="password"></label></div>
+      <div class="field-row"><label>Apple Client-ID <input id="oa_apple_id" placeholder="Services ID"></label><label>Secret (JWT) <input id="oa_apple_secret" type="password"></label></div>
+      <div class="mini">Google: console.cloud.google.com → APIs &amp; Credentials · GitHub: Settings → Developer settings → OAuth Apps · Microsoft: portal.azure.com → App registrations · Apple: developer.apple.com → Identifiers.</div>
     </div>
 
     <div class="panel">

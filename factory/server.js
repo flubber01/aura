@@ -97,6 +97,7 @@ route('PUT', /^\/api\/factory\/cfg$/, async (req, res, m, url, auth) => {
   if (body.posting) CFG.posting = Object.assign({}, CFG.posting, body.posting);
   if (body.brand_kit) CFG.brand_kit = Object.assign({}, CFG.brand_kit, body.brand_kit);
   if (body.bindings) CFG.bindings = Object.assign({}, CFG.bindings, body.bindings);
+  if (body.auth) CFG.auth = Object.assign({}, CFG.auth, body.auth);
   fs.writeFileSync(CFG_FILE, JSON.stringify(CFG, null, 2));
   json(res, 200, { ok: true, cfg: CFG });
 });
@@ -118,6 +119,112 @@ route('GET', /^\/api\/factory\/me$/, async (req, res, m, url, auth) => {
   if (!auth) return json(res, 401, { error: 'login nötig' });
   const acc = store.getAccount(auth.user) || {};
   json(res, 200, { user: auth.user, autopush: !!acc.autopush, sources: store.listSources(auth.user).length });
+});
+
+// ---------- Social-Login (OAuth): Google · GitHub · Microsoft · Apple ----------
+// Easy-Bind-In: Client-ID/Secret in ⚙️ → „Social-Login (OAuth)" hinterlegen, Buttons werden sofort aktiv.
+const OAUTH_PROVIDERS = {
+  google: { label: 'Google', auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', user: 'https://openidconnect.googleapis.com/v1/userinfo', scope: 'openid email profile', extra: { prompt: 'select_account' } },
+  github: { label: 'GitHub', auth: 'https://github.com/login/oauth/authorize', token: 'https://github.com/login/oauth/access_token', user: 'https://api.github.com/user', scope: 'read:user user:email' },
+  microsoft: { label: 'Microsoft', auth: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize', token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token', user: 'https://graph.microsoft.com/oidc/userinfo', scope: 'openid email profile' },
+  apple: { label: 'Apple', auth: 'https://appleid.apple.com/auth/authorize', token: 'https://appleid.apple.com/auth/token', user: '', scope: 'name email' },
+};
+const oauthStates = new Map(); // state → {provider, created}
+function oauthBase(req) {
+  const proto = req.headers['x-forwarded-proto'] || 'http';
+  return proto + '://' + (req.headers.host || 'localhost:8787');
+}
+function oauthNameFrom(profile, provider) {
+  const raw = String(profile.email || (provider === 'github' && profile.login ? 'gh_' + profile.login : '') || (provider + '_' + (profile.sub || profile.id || Date.now()))).toLowerCase();
+  return raw.replace(/[^a-z0-9._@\-]/g, '_').slice(0, 64) || ('user_' + Date.now().toString(36));
+}
+route('GET', /^\/api\/factory\/auth\/oauth\/providers$/, async (req, res) => {
+  CFG = loadCfg();
+  const list = Object.entries(OAUTH_PROVIDERS).map(([id, p]) => {
+    const cfgO = ((CFG.auth && CFG.auth.oauth) || {})[id] || {};
+    return { id, label: p.label, configured: !!cfgO.client_id };
+  });
+  json(res, 200, { ok: true, providers: list, redirect_uri: oauthBase(req) + '/api/factory/auth/oauth/callback' });
+});
+route('GET', /^\/api\/factory\/auth\/oauth\/start$/, async (req, res, m, url) => {
+  CFG = loadCfg();
+  const id = url.searchParams.get('provider') || '';
+  const p = OAUTH_PROVIDERS[id];
+  const cfgO = ((CFG.auth && CFG.auth.oauth) || {})[id] || {};
+  if (!p || !cfgO.client_id) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end('<meta charset="utf-8"><body style="font-family:sans-serif;background:#111;color:#eee;padding:40px"><h3>🔐 ' + (p ? p.label : id || '?') + '-Login ist noch nicht eingerichtet</h3><p>Client-ID und Secret unter <b>⚙️ Einstellungen → „Social-Login (OAuth)"</b> hinterlegen. Danach funktioniert der Button sofort.</p><p><a style="color:#d4af37" href="/">← zurück</a></p></body>');
+    return;
+  }
+  const state = crypto.randomBytes(16).toString('hex');
+  oauthStates.set(state, { provider: id, created: Date.now() });
+  for (const [k, v] of oauthStates) if (Date.now() - v.created > 10 * 60000) oauthStates.delete(k);
+  const redirectUri = oauthBase(req) + '/api/factory/auth/oauth/callback';
+  const u = new URL(p.auth);
+  u.searchParams.set('client_id', cfgO.client_id);
+  u.searchParams.set('redirect_uri', redirectUri);
+  u.searchParams.set('response_type', 'code');
+  u.searchParams.set('scope', p.scope);
+  u.searchParams.set('state', state);
+  Object.entries(p.extra || {}).forEach(([k, v]) => u.searchParams.set(k, v));
+  res.writeHead(302, { Location: u.toString() });
+  res.end();
+});
+route('GET', /^\/api\/factory\/auth\/oauth\/callback$/, async (req, res, m, url) => {
+  CFG = loadCfg();
+  const fail = (msg) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end('<meta charset="utf-8"><body style="font-family:sans-serif;background:#111;color:#eee;padding:40px"><h3>Login fehlgeschlagen</h3><p>' + String(msg).replace(/[<>]/g, '') + '</p><p><a style="color:#d4af37" href="/">← zurück zum Login</a></p></body>');
+  };
+  const code = url.searchParams.get('code') || '';
+  const state = url.searchParams.get('state') || '';
+  const st = oauthStates.get(state);
+  if (!st) return fail('Ungültiger oder abgelaufener Login-Vorgang — bitte neu einloggen.');
+  oauthStates.delete(state);
+  const id = st.provider;
+  const p = OAUTH_PROVIDERS[id];
+  const cfgO = ((CFG.auth && CFG.auth.oauth) || {})[id] || {};
+  if (!p || !cfgO.client_id) return fail('Provider nicht konfiguriert.');
+  try {
+    const redirectUri = oauthBase(req) + '/api/factory/auth/oauth/callback';
+    const tr = await fetch(p.token, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code', code,
+        redirect_uri: redirectUri, client_id: cfgO.client_id,
+        client_secret: cfgO.client_secret || '',
+      }).toString(),
+      signal: AbortSignal.timeout(30000),
+    });
+    const tj = await tr.json().catch(() => ({}));
+    if (!tr.ok || !tj.access_token) return fail('Token-Tausch fehlgeschlagen (' + (tj.error_description || tj.error || ('HTTP ' + tr.status)) + '). Client-ID/Secret prüfen.');
+    let profile = {};
+    if (id === 'apple') {
+      // Apple liefert das Profil im id_token (JWT) — Payload dekodieren (kam TLS-gesichert direkt von Apple)
+      const parts = String(tj.id_token || '').split('.');
+      if (parts.length >= 2) profile = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    } else {
+      const pr = await fetch(p.user, {
+        headers: { 'Authorization': 'Bearer ' + tj.access_token, 'Accept': 'application/json', 'User-Agent': 'CREEDSTREETSTUDIO47' },
+        signal: AbortSignal.timeout(20000),
+      });
+      profile = await pr.json().catch(() => ({}));
+      if (!pr.ok) return fail('Profil konnte nicht geladen werden (HTTP ' + pr.status + ').');
+    }
+    const name = oauthNameFrom(profile, id);
+    let session;
+    if (store.getAccount(name)) {
+      session = store.createSession(name);
+    } else {
+      session = store.register(name, 'oauth_' + crypto.randomBytes(12).toString('hex'));
+      store.setUserMeta(session.user, { oauth: id, oauthEmail: String(profile.email || '').slice(0, 120) });
+    }
+    res.writeHead(302, { Location: '/#oauth=' + session.token });
+    res.end();
+  } catch (e) {
+    fail('OAuth fehlgeschlagen: ' + e.message);
+  }
 });
 
 // ---------- Auto-Transkript (Spracherkennung: lokal Open-Source oder Whisper-Endpoint) ----------

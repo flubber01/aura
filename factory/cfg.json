@@ -1279,5 +1279,29 @@
       "id": "riser",
       "label": "Riser (Spannung)"
     }
-  ]
+  ],
+  "auth": {
+    "oauth": {
+      "google": {
+        "label": "Google",
+        "client_id": "",
+        "client_secret": ""
+      },
+      "github": {
+        "label": "GitHub",
+        "client_id": "",
+        "client_secret": ""
+      },
+      "microsoft": {
+        "label": "Microsoft",
+        "client_id": "",
+        "client_secret": ""
+      },
+      "apple": {
+        "label": "Apple",
+        "client_id": "",
+        "client_secret": ""
+      }
+    }
+  }
 }

@@ -53,6 +53,14 @@ class Store {
     return this._sessions[token] || this._apiTokenAuth(token) || null;
   }
 
+  // Session ohne Passwort anlegen (OAuth-Login)
+  createSession(user) {
+    const token = crypto.randomBytes(24).toString('hex');
+    this._sessions[token] = { user, created: Date.now() };
+    this._write(this.sessionsFile, this._sessions);
+    return { token, user };
+  }
+
   // ---- API-Tokens (für eigene Tools/Scripts — gehasht gespeichert) ----
   _apiTokenAuth(token) {
     const t = String(token || '');

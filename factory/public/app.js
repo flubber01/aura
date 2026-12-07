@@ -34,9 +34,14 @@ function fileUrl(rel) {
 
 // ---------------- auth ----------------
 async function doAuth(register) {
-  const user = $('#loginUser').value.trim();
-  const pass = $('#loginPass').value;
+  const user = (($('#loginUser') && $('#loginUser').value) || '').trim().toLowerCase();
+  const pass = ($('#loginPass') && $('#loginPass').value) || '';
   const invite = ($('#inviteCode') && $('#inviteCode').value.trim()) || '';
+  const msg = (t, ok) => {
+    const m = $('#loginMsg');
+    if (m) { m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
+  };
+  if (!user || !pass) return msg('Bitte Account-Name UND Passwort eingeben. Tipp: „🧪 Test-Zugang einsetzen" füllt die Felder.');
   try {
     const r = await api(register ? '/register' : '/login', { method: 'POST', body: { user, pass, invite } });
     state.token = r.token;
@@ -44,9 +49,7 @@ async function doAuth(register) {
     localStorage.setItem('aura2_token', r.token);
     await enterStudio();
   } catch (e) {
-    const m = $('#loginMsg');
-    m.textContent = e.message;
-    m.className = 'msg err';
+    msg((e.message || 'Login fehlgeschlagen') + ' — versucht für „' + user + '“. Prüfe Schreibweise/Passwort (👁) oder nutze „🧪 Test-Zugang einsetzen".' + (!register ? ' Noch kein Account? Dann „Registrieren".' : ''));
   }
 }
 async function enterStudio() {
@@ -134,6 +137,14 @@ async function loadCfg() {
   const st = (c.bindings && c.bindings.stock) || {};
   $('#stockToken').value = st.token || '';
   $('#stockProvider').value = st.provider || 'pexels';
+  const oa = (c.auth && c.auth.oauth) || {};
+  ['google', 'github', 'microsoft', 'apple'].forEach((k) => {
+    const idIn = $('#oa_' + k + '_id'), secIn = $('#oa_' + k + '_secret');
+    if (idIn) idIn.value = (oa[k] && oa[k].client_id) || '';
+    if (secIn) secIn.value = (oa[k] && oa[k].client_secret) || '';
+  });
+  const ruEl = $('#oauthRedirectUri');
+  if (ruEl) ruEl.textContent = location.origin + '/api/factory/auth/oauth/callback';
   const nt = (c.bindings && c.bindings.notify) || {};
   if ($('#epNotify')) $('#epNotify').value = nt.endpoint || '';
   if ($('#epNotifyToken')) $('#epNotifyToken').value = nt.token || '';
@@ -168,6 +179,16 @@ async function saveCfg() {
     stock: { provider: $('#stockProvider').value, token: $('#stockToken').value.trim() },
     notify: { endpoint: ($('#epNotify') && $('#epNotify').value.trim()) || '', token: ($('#epNotifyToken') && $('#epNotifyToken').value.trim()) || '' },
   });
+  const oauth = {};
+  ['google', 'github', 'microsoft', 'apple'].forEach((k) => {
+    const idIn = $('#oa_' + k + '_id'), secIn = $('#oa_' + k + '_secret');
+    oauth[k] = {
+      label: { google: 'Google', github: 'GitHub', microsoft: 'Microsoft', apple: 'Apple' }[k],
+      client_id: (idIn && idIn.value.trim()) || '',
+      client_secret: (secIn && secIn.value.trim()) || '',
+    };
+  });
+  state.cfg.auth = Object.assign({}, state.cfg.auth, { oauth });
   const brand_kit = {
     color: $('#brandColor').value,
     color2: $('#brandColor2').value,
@@ -180,7 +201,7 @@ async function saveCfg() {
     if (inp) v.endpoint = inp.value.trim();
   });
   try {
-    await api('/cfg', { method: 'PUT', body: { providers: p, posting: state.cfg.posting, brand_kit, bindings: state.cfg.bindings } });
+    await api('/cfg', { method: 'PUT', body: { providers: p, posting: state.cfg.posting, brand_kit, bindings: state.cfg.bindings, auth: state.cfg.auth } });
     $('#cfgInfo').textContent = 'Endpoints gespeichert ✓';
     $('#cfgInfo').style.color = 'var(--ok)';
   } catch (e) {
@@ -1985,6 +2006,41 @@ function bind() {
   $('#btnRegister').addEventListener('click', () => doAuth(true));
   $('#loginPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doAuth(false); });
   $('#btnLogout').addEventListener('click', logout);
+  // Login-Hilfen: Test-Zugang + Passwort zeigen
+  const fillTest = $('#btnFillTest');
+  if (fillTest) fillTest.addEventListener('click', () => {
+    $('#loginUser').value = 'studio-test';
+    $('#loginPass').value = 'test1234';
+    const m = $('#loginMsg');
+    if (m) { m.textContent = 'Test-Zugang eingetragen — „Anmelden" drücken.'; m.className = 'msg ok'; }
+  });
+  const showPass = $('#btnShowPass');
+  if (showPass) showPass.addEventListener('click', () => {
+    const inp = $('#loginPass');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+    showPass.textContent = inp.type === 'password' ? '👁 Passwort zeigen' : '🙈 Passwort verbergen';
+  });
+  // Social-Login (Google/GitHub/Microsoft/Apple)
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-oauth]');
+    if (!b) return;
+    try {
+      const r = await api('/auth/oauth/providers');
+      const p = (r.providers || []).find((x) => x.id === b.dataset.oauth);
+      if (!p || !p.configured) {
+        const m = $('#loginMsg');
+        if (m) {
+          m.textContent = '🔐 ' + (p ? p.label : b.dataset.oauth) + '-Login ist noch nicht eingerichtet — Client-ID/Secret unter ⚙️ → „Social-Login (OAuth)" hinterlegen (Redirect-URI steht dort auch).';
+          m.className = 'msg err';
+        }
+        return;
+      }
+      location.href = API + '/auth/oauth/start?provider=' + b.dataset.oauth;
+    } catch (err) {
+      const m = $('#loginMsg');
+      if (m) { m.textContent = err.message; m.className = 'msg err'; }
+    }
+  });
 
   $('#projSelect').addEventListener('change', (e) => openProject(e.target.value));
   $('#btnNewProj').addEventListener('click', () => newProject());
@@ -3094,6 +3150,13 @@ function bind() {
 }
 
 async function boot() {
+  // OAuth-Rückkehr: Token aus URL-Fragment übernehmen (…/#oauth=…)
+  const hm = /oauth=([\w.\-]+)/.exec(location.hash || '');
+  if (hm) {
+    state.token = hm[1];
+    localStorage.setItem('aura2_token', hm[1]);
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* egal */ }
+  }
   bind();
   if (!state.token) return;
   try {
