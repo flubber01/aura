@@ -49,6 +49,8 @@ async function doAuth(register) {
     localStorage.setItem('aura2_token', r.token);
     await enterStudio();
   } catch (e) {
+    const lv = $('#loginView');
+    if (lv) lv.hidden = false;
     msg((e.message || 'Login fehlgeschlagen') + ' — versucht für „' + user + '“. Prüfe Schreibweise/Passwort (👁) oder nutze „🧪 Test-Zugang einsetzen".' + (!register ? ' Noch kein Account? Dann „Registrieren".' : ''));
   }
 }
@@ -491,8 +493,8 @@ function renderInsights() {
     bestDay ? '⭐ Dein stärkster Posting-Tag: ' + bestDay[0] + ' (' + bestDay[1] + ' Postings)' : '⭐ Noch keine Posting-Muster — Plane ein paar Termine, dann erscheinen Empfehlungen.',
     anLine || '📈 Noch keine Analytics — Views/Likes unten eintragen, dann werden Zeiten & Plattformen empfohlen.',
     expLine,
-    (state.cfg.providers && state.cfg.providers.image && state.cfg.providers.image.endpoint) ? '🖼 Bild-KI: aktiv (echte Fotos)' : '🖼 Bild-KI: Placeholder — unter ⚙️ Provider binden für echte Fotos',
-    (state.cfg.providers && state.cfg.providers.video && state.cfg.providers.video.endpoint) ? '🎬 Video-KI: aktiv (echte Bewegungs-Clips)' : '🎬 Video-KI: Foto-Clips mit Ken-Burns — unter ⚙️ Provider binden',
+    (state.cfg && state.cfg.providers && state.cfg.providers.image && state.cfg.providers.image.endpoint) ? '🖼 Bild-KI: aktiv (echte Fotos)' : '🖼 Bild-KI: Placeholder — unter ⚙️ Provider binden für echte Fotos',
+    (state.cfg && state.cfg.providers && state.cfg.providers.video && state.cfg.providers.video.endpoint) ? '🎬 Video-KI: aktiv (echte Bewegungs-Clips)' : '🎬 Video-KI: Foto-Clips mit Ken-Burns — unter ⚙️ Provider binden',
   ].filter(Boolean).map((l) => '<div>' + l + '</div>').join('');
 }
 function renderMusic() {
@@ -3150,21 +3152,32 @@ function bind() {
 }
 
 async function boot() {
-  // OAuth-Rückkehr: Token aus URL-Fragment übernehmen (…/#oauth=…)
-  const hm = /oauth=([\w.\-]+)/.exec(location.hash || '');
-  if (hm) {
-    state.token = hm[1];
-    localStorage.setItem('aura2_token', hm[1]);
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* egal */ }
-  }
-  bind();
-  if (!state.token) return;
   try {
-    const me = await api('/me');
-    state.user = me.user;
-    await enterStudio();
+    // OAuth-Rückkehr: Token aus URL-Fragment übernehmen (…/#oauth=…)
+    const hm = /oauth=([\w.\-]+)/.exec(location.hash || '');
+    if (hm) {
+      state.token = hm[1];
+      localStorage.setItem('aura2_token', hm[1]);
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* egal */ }
+    }
+    bind();
+    if (!state.token) return;
+    try {
+      const me = await api('/me');
+      state.user = me.user;
+      await enterStudio();
+    } catch (e) {
+      localStorage.removeItem('aura2_token');
+    }
   } catch (e) {
-    localStorage.removeItem('aura2_token');
+    // Sichtbarer Fehler statt schwarzem Screen
+    try {
+      const ld = document.querySelector('#loginView');
+      if (ld) ld.hidden = false;
+      const m = document.querySelector('#loginMsg');
+      if (m) { m.textContent = '⚠️ Startfehler: ' + (e && e.message ? e.message : e); m.className = 'msg err'; }
+    } catch (e2) { /* egal */ }
+    console.error(e);
   }
 }
 boot();
