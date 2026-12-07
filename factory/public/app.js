@@ -561,7 +561,7 @@ function renderHome() {
 </div>`).join('');
 
   const bnd = state.cfg.bindings || {};
-  $('#suiteGrid').innerHTML = (state.cfg.suites || []).map((s) => {
+  const bindCard = (s) => {
     const b = bnd[s.bind] || {};
     return `
 <div class="home-card">
@@ -575,10 +575,12 @@ function renderHome() {
     <span class="status-dot" data-binddot="${attr(s.bind)}"></span>
     <span class="mini" data-bindmsg="${attr(s.bind)}"></span>
     <span class="spacer"></span>
-    <a class="link" href="${attr(s.repo)}" target="_blank">Repo ↗</a>
+    ${s.repo ? `<a class="link" href="${attr(s.repo)}" target="_blank">Repo ↗</a>` : ''}
   </div>
 </div>`;
-  }).join('');
+  };
+  $('#suiteGrid').innerHTML = (state.cfg.suites || []).map(bindCard).join('');
+  $('#gpuGrid').innerHTML = (state.cfg.gpus || []).map(bindCard).join('');
 }
 
 function applyUseCase(id) {
@@ -628,6 +630,116 @@ async function preflightAll(target) {
     }
   }
   return r;
+}
+
+// ---------------- Native Funktionen: SRT · Post-Metadaten · Shorts-Ableitung ----------------
+function downloadText(text, fname) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  a.download = fname;
+  a.click();
+}
+function srtTime(sec) {
+  const ms = Math.round((sec % 1) * 1000);
+  const s = Math.floor(sec) % 60, m = Math.floor(sec / 60) % 60, h = Math.floor(sec / 3600);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+}
+function genSRT() {
+  const p = state.project;
+  const edl = p.production && p.production.edl;
+  if (!edl || !edl.length) {
+    $('#prodStatus').textContent = 'Erst GENERATE LONG VIDEO — dann gibt die EDL die Zeiten vor.';
+    $('#prodStatus').style.color = 'var(--err)';
+    return;
+  }
+  let out = '', n = 1;
+  edl.forEach((s) => {
+    const text = (s.lipsync && s.lipsync.text) || s.what || '';
+    if (!text) return;
+    const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+    const per = s.duration / parts.length;
+    parts.forEach((t, i) => {
+      out += n + '\n' + srtTime(s.start + i * per) + ' --> ' + srtTime(s.start + (i + 1) * per) + '\n' + t.trim() + '\n\n';
+      n++;
+    });
+  });
+  if (!out) {
+    $('#prodStatus').textContent = 'Keine Texte in den Szenen — Lipsync-Text oder „Was passiert" ausfüllen.';
+    $('#prodStatus').style.color = 'var(--err)';
+    return;
+  }
+  downloadText(out, (p.name || 'untertitel').replace(/\s+/g, '_') + '.srt');
+  $('#prodStatus').textContent = `SRT-Untertitel exportiert ✓ (${n - 1} Einträge)`;
+  $('#prodStatus').style.color = 'var(--ok)';
+}
+
+function genMeta() {
+  const p = state.project;
+  const fmt = (state.cfg.formats || []).find((f) => f.id === p.format) || {};
+  const vibe = (state.cfg.vibes || []).find((v) => v.id === p.vibe);
+  const scenes = p.scenes || [];
+  const topic = scenes.map((s) => s.what).filter(Boolean).slice(0, 3).join(' — ');
+  const title = p.name || topic.slice(0, 60) || 'Neues Video';
+  const cast = (p.cast || []).map((c) => c.name);
+  const stop = new Set(['der', 'die', 'das', 'und', 'ein', 'eine', 'ist', 'im', 'in', 'den', 'dem', 'zu', 'mit', 'auf', 'fur', 'für', 'von', 'aus', 'an', 'am', 'als', 'wie', 'bei', 'nicht', 'auch', 'noch', 'uber', 'über', 'nach', 'vor', 'durch', 'um', 'bis', 'dass', 'sich', 'noch', 'wird', 'einem', 'einen']);
+  const words = (scenes.map((s) => [s.what, s.look, s.where].join(' ')).join(' ').toLowerCase().match(/[a-zäöüß]{4,}/g) || []);
+  const freq = {};
+  words.forEach((w) => { if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1; });
+  const tags = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 5);
+  const base = ['#creedstreetstudio47', vibe ? '#' + vibe.id : '', fmt.id ? '#' + fmt.id : '', p.style ? '#' + p.style.preset : ''].filter(Boolean);
+  const hashtags = [...new Set([...base, ...cast.map((c) => '#' + c.toLowerCase().replace(/\s+/g, '')), ...tags.map((t) => '#' + t)])].slice(0, 12).join(' ');
+  const hooks = [
+    `Was passiert, wenn ${topic || 'alles anders läuft'}?`,
+    topic || 'Die nächsten 30 Sekunden verändern alles.',
+    `${scenes.length} Szenen${vibe ? ' · ' + vibe.label : ''}${fmt.label ? ' · ' + fmt.label : ''} — volle Länge jetzt.`
+  ];
+  const box = `TITEL:\n${title}\n\nHOOKS:\n1) ${hooks[0]}\n2) ${hooks[1]}\n3) ${hooks[2]}\n\nCAPTION:\n${title}\n${topic ? topic + '.' : ''}${vibe ? '\nVibe: ' + vibe.label + '.' : ''}${cast.length ? '\nMit: ' + cast.join(', ') : ''}\n\nHASHTAGS:\n${hashtags}`;
+  $('#metaBox').hidden = false;
+  $('#metaBox').value = box;
+  $('#metaBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('#prodStatus').textContent = 'Post-Metadaten erzeugt ✓ — Text markieren, kopieren, posten.';
+  $('#prodStatus').style.color = 'var(--ok)';
+}
+
+async function shortDeriv() {
+  const p = state.project;
+  const target = (state.cfg.formats || []).find((f) => f.id === 'tiktok') || { w: 1080, h: 1920, max: 60 };
+  const max = target.max || 60;
+  const scenes = p.scenes || [];
+  if (!scenes.length) {
+    $('#prodStatus').textContent = 'Erst Szenen anlegen — dann kann abgeleitet werden.';
+    $('#prodStatus').style.color = 'var(--err)';
+    return;
+  }
+  const keep = [];
+  let sum = 0;
+  for (const s of scenes) {
+    if (sum + (s.duration || 0) > max) break;
+    keep.push(s);
+    sum += s.duration || 0;
+  }
+  try {
+    const np = await api('/projects', { method: 'POST', body: { name: p.name + ' [SHORT]' } });
+    np.format = 'tiktok';
+    np.style = Object.assign({}, p.style, { resolution: target.w + 'x' + target.h });
+    np.vibe = p.vibe;
+    np.cast = JSON.parse(JSON.stringify(p.cast || []));
+    np.camera = Object.assign({}, p.camera);
+    np.fade = Object.assign({}, p.fade);
+    np.fxGlobal = (p.fxGlobal || []).slice();
+    np.drehbuch = p.drehbuch;
+    np.lipsync = Object.assign({}, p.lipsync);
+    np.scenes = JSON.parse(JSON.stringify(keep)).map((s) => Object.assign({}, s, { pics: [] }));
+    await api('/projects/' + np.id, { method: 'PUT', body: np });
+    await loadProjects();
+    await openProject(np.id);
+    showStudio();
+    $('#prodStatus').textContent = `Short-Ableitung ✓ — ${keep.length} Szenen (${sum}s) → TikTok 9:16. Jetzt GENERATE PICS.`;
+    $('#prodStatus').style.color = 'var(--ok)';
+  } catch (e) {
+    $('#prodStatus').textContent = e.message;
+    $('#prodStatus').style.color = 'var(--err)';
+  }
 }
 
 // ---------------- scenes ops ----------------
@@ -1359,7 +1471,7 @@ function bind() {
     const id = e.target.dataset.usecase;
     if (id) applyUseCase(id);
   });
-  $('#suiteGrid').addEventListener('click', (e) => {
+  const bindClick = (e) => {
     const id = e.target.dataset.bindcheck;
     if (id) {
       bindAndCheck(id).catch((er) => {
@@ -1367,7 +1479,12 @@ function bind() {
         if (msg) msg.textContent = er.message;
       });
     }
-  });
+  };
+  $('#suiteGrid').addEventListener('click', bindClick);
+  $('#gpuGrid').addEventListener('click', bindClick);
+  $('#btnSRT').addEventListener('click', genSRT);
+  $('#btnMeta').addEventListener('click', genMeta);
+  $('#btnShort').addEventListener('click', shortDeriv);
   $('#btnThumb').addEventListener('click', async () => {
     try {
       const r = await api(`/projects/${state.project.id}/thumbnail`, { method: 'POST' });

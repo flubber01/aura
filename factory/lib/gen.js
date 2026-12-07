@@ -141,6 +141,7 @@ ${towers}
 <text x="28" y="${h - 88}" fill="${c3}" font-family="Arial, sans-serif" font-size="19" opacity="0.95">${esc(String(scene.castLine || '').slice(0, 110))}</text>
 <text x="${w - 28}" y="${h - 52}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="18" opacity="0.75">${esc(fxLine)}</text>
 <text x="${w - 28}" y="${h - 26}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" opacity="0.85">${esc(ROLES[idx] || ('PHOTO ' + (idx + 1)))} · ${idx + 1}/${photoCount(scene, { scene_sec: { photos: 2 } })}</text>
+<text x="${w - 28}" y="${h - 12}" text-anchor="end" fill="#d4af37" font-family="Arial, sans-serif" font-size="15" opacity="0.65">${esc(scene._brand || '')}</text>
 </svg>`;
 }
 
@@ -159,6 +160,7 @@ function generatePics(project, filesDir, cfg) {
   let made = 0;
   (project.scenes || []).forEach((sc, i) => {
     sc.n = i + 1;
+    sc._brand = (cfg && cfg.branding) || 'AURA 2.0';
     const cam = Object.assign({}, project.camera || {}, sc.camera || {});
     sc.prompt = buildPrompt(sc, project, cfg);
     const names = castOf(project, sc).map((c) => `${c.name} [LOCK ${c.faceSeed || faceSeed(c.id)}]`);
@@ -369,7 +371,7 @@ function makeThumbSVG(project, cfg) {
 <text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.42)}" fill="#ffffff" font-family="Arial, sans-serif" font-size="${ts}" font-weight="bold">${esc(title)}</text>
 <text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.52)}" fill="${c3}" font-family="Arial, sans-serif" font-size="${bs}">${esc([style.label, vibe ? vibe.label : '', fmt.label + ' ' + fmt.ratio].filter(Boolean).join('  ·  '))}</text>
 ${cast ? `<text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.88)}" fill="#ffffff" font-family="Arial, sans-serif" font-size="${bs}" opacity="0.85">CAST: ${esc(cast)}</text>` : ''}
-<text x="${Math.round(w * 0.94)}" y="${Math.round(h * 0.88)}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="${bs}" opacity="0.7">AURA 2.0</text>
+<text x="${Math.round(w * 0.94)}" y="${Math.round(h * 0.88)}" text-anchor="end" fill="#d4af37" font-family="Arial, sans-serif" font-size="${bs}" opacity="0.85">${esc((cfg && cfg.branding) || 'AURA 2.0')}</text>
 </svg>`;
 }
 

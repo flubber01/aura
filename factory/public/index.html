@@ -9,7 +9,7 @@
 <body>
 
 <header>
-  <div class="logo">AURA <b>2.0</b> <span>· Content Creation Factory — Video Studio</span></div>
+  <div class="logo">CREEDSTREET<b>STUDIO47</b> <span>· Content Creation Factory</span></div>
   <div class="proj-bar" id="projBar" hidden>
     <select id="projSelect"></select>
     <button id="btnNewProj" class="ghost">+ Neues Projekt</button>
@@ -55,6 +55,9 @@
 
   <h2>3rd-Party Suiten <small>— eigenständige Apps · Easy Bind-In über API-Endpunkt · Kette zeigt die Funktion</small></h2>
   <div id="suiteGrid" class="home-grid"></div>
+
+  <h2>⚡ GPU &amp; Rechen-Anbindungen <small>— jede GPU-Ressource easy binden (Cloud, Free-Notebook, eigene Server)</small></h2>
+  <div id="gpuGrid" class="home-grid"></div>
 </section>
 
 <!-- ============ STUDIO ============ -->
@@ -257,6 +260,12 @@
         <button class="ghost" data-post="x">𝕏 X</button>
         <button class="ghost" data-post="custom">🔗 Eigener Link (n8n)</button>
       </div>
+      <div class="row">
+        <button id="btnSRT" class="ghost">📝 SRT-Untertitel</button>
+        <button id="btnMeta" class="ghost">🏷 Post-Metadaten (Titel/Hooks/Hashtags)</button>
+        <button id="btnShort" class="ghost">📱 Als Short ableiten</button>
+      </div>
+      <textarea id="metaBox" rows="10" readonly hidden placeholder="Post-Metadaten erscheinen hier…"></textarea>
       <div id="playerBox" hidden>
         <div id="playerWrap">
           <div id="player"></div>

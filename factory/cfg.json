@@ -1,5 +1,6 @@
 {
-  "app": "AURA 2.0 · Content Creation Factory — Video Studio",
+  "app": "CREEDSTREETSTUDIO47 · Content Creation Factory",
+  "branding": "CREEDSTREETSTUDIO47",
   "port": 8787,
   "refs_max": 20,
   "scene_sec": {
@@ -773,6 +774,128 @@
       "repo": "https://github.com/NousResearch/hermes-agent",
       "api_hint": "http://localhost:8080/v1",
       "bind": "hermes_api"
+    },
+    {
+      "id": "opencut",
+      "label": "OpenCut",
+      "meta": "100k ★ · MIT",
+      "usecase": "Profi-Editor (CapCut-Alternative)",
+      "chain": "Timeline → Schnitt → Export",
+      "repo": "https://github.com/OpenCut-app/OpenCut",
+      "api_hint": "(Editor-Bridge)",
+      "bind": "opencut_api"
+    },
+    {
+      "id": "shorts",
+      "label": "AI-Youtube-Shorts-Generator",
+      "meta": "6.7k ★ · MIT",
+      "usecase": "Long → Shorts (Opus-Clip-Alternative)",
+      "chain": "Long-Video → Highlights → Short mit Captions",
+      "repo": "https://github.com/Anil-matcha/AI-Youtube-Shorts-Generator",
+      "api_hint": "http://localhost:8090",
+      "bind": "shortsgen_api"
+    },
+    {
+      "id": "soundbox",
+      "label": "soundbox",
+      "meta": "304 ★ · MIT",
+      "usecase": "Musik + Sound-Effekte (Suno/ElevenLabs-Alt)",
+      "chain": "Prompt → SFX/Song → Tonspur",
+      "repo": "https://github.com/HamSanders/soundbox",
+      "api_hint": "http://localhost:8100",
+      "bind": "soundbox_api"
+    }
+  ],
+  "gpus": [
+    {
+      "id": "hf",
+      "label": "Hugging Face (Inference / ZeroGPU)",
+      "meta": "Token via HF_TOKEN",
+      "usecase": "Bild/Video-Modelle (LTX, Wan, Hunyuan)",
+      "chain": "Prompt → HF-Modell → Frame/Clip",
+      "repo": "https://huggingface.co",
+      "api_hint": "https://api-inference.huggingface.co",
+      "bind": "hf_api"
+    },
+    {
+      "id": "replicate",
+      "label": "Replicate",
+      "meta": "GPU-Cloud · Pay-per-Run",
+      "usecase": "Modelle als API",
+      "chain": "Prompt → Modell → Media",
+      "repo": "https://replicate.com",
+      "api_hint": "https://api.replicate.com/v1",
+      "bind": "replicate_api"
+    },
+    {
+      "id": "runpod",
+      "label": "RunPod",
+      "meta": "GPU-Pods + Serverless",
+      "usecase": "Eigene GPU-Endpoints",
+      "chain": "Endpoint → Modell → Media",
+      "repo": "https://www.runpod.io",
+      "api_hint": "https://api.runpod.ai/v2",
+      "bind": "runpod_api"
+    },
+    {
+      "id": "vast",
+      "label": "Vast.ai",
+      "meta": "GPU-Marktplatz",
+      "usecase": "Günstige GPU-Mieten",
+      "chain": "Instance → API → Render",
+      "repo": "https://vast.ai",
+      "api_hint": "https://console.vast.ai/api/v0",
+      "bind": "vast_api"
+    },
+    {
+      "id": "modal",
+      "label": "Modal",
+      "meta": "Serverless GPU",
+      "usecase": "Skalierende GPU-Jobs",
+      "chain": "Function → GPU → Output",
+      "repo": "https://modal.com",
+      "api_hint": "https://api.modal.com",
+      "bind": "modal_api"
+    },
+    {
+      "id": "lightning",
+      "label": "Lightning AI",
+      "meta": "GPU-Cloud + Studios",
+      "usecase": "Training & Inference",
+      "chain": "Studio → GPU → Media",
+      "repo": "https://lightning.ai",
+      "api_hint": "https://lightning.ai/api",
+      "bind": "lightning_api"
+    },
+    {
+      "id": "notebook",
+      "label": "Kaggle / Colab Notebook",
+      "meta": "Free GPU",
+      "usecase": "Notebook-Bridge (easy Setup)",
+      "chain": "Notebook → Job → Ergebnis",
+      "repo": "https://www.kaggle.com/code",
+      "api_hint": "Notebook-/Bridge-URL",
+      "bind": "notebook_api"
+    },
+    {
+      "id": "eigenegpu",
+      "label": "Eigene GPU-Server",
+      "meta": "Deine 5 Server",
+      "usecase": "Selbst gehostet · volle Kontrolle",
+      "chain": "Dein Endpoint → Modell → Media",
+      "repo": "",
+      "api_hint": "http://dein-server:port/v1",
+      "bind": "eigene_gpu"
+    },
+    {
+      "id": "ollama",
+      "label": "Ollama (lokal)",
+      "meta": "Local LLM / Brain",
+      "usecase": "Brain + Text + Ideen",
+      "chain": "Prompt → Ollama → Text",
+      "repo": "https://ollama.com",
+      "api_hint": "http://localhost:11434",
+      "bind": "ollama_api"
     }
   ],
   "bindings": {
