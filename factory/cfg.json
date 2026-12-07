@@ -2,69 +2,623 @@
   "app": "AURA 2.0 · Content Creation Factory — Video Studio",
   "port": 8787,
   "refs_max": 20,
-  "scene_sec": { "min": 1, "max": 15, "photos": 2, "photos_long": 3, "long_at": 15 },
+  "scene_sec": {
+    "min": 1,
+    "max": 15,
+    "photos": 2,
+    "photos_long": 3,
+    "long_at": 15
+  },
   "styles": [
-    { "id": "ultra", "label": "Ultra Realistisch", "palette": ["#0d1b2a", "#415a77", "#e0e1dd"] },
-    { "id": "cyberpunk", "label": "Cyberpunk", "palette": ["#12042b", "#7b2ff7", "#00f0ff"] },
-    { "id": "cinematic", "label": "Cinematic", "palette": ["#1b1b1f", "#4a3f6b", "#f4a259"] },
-    { "id": "anime", "label": "Anime", "palette": ["#141e46", "#ff6fae", "#ffe36e"] },
-    { "id": "noir", "label": "Film Noir", "palette": ["#0a0a0a", "#3a3a3a", "#d0d0d0"] },
-    { "id": "doku", "label": "Dokumentarisch", "palette": ["#12261e", "#3e7c59", "#d8c99b"] },
-    { "id": "neon", "label": "Neon Dreams", "palette": ["#17002b", "#ff2e97", "#22e1ff"] },
-    { "id": "retro", "label": "Retro Film", "palette": ["#2b1d0e", "#a0522d", "#ffd9a0"] },
-    { "id": "fantasy", "label": "Fantasy", "palette": ["#101b3a", "#2e8b8b", "#f2e2a8"] },
-    { "id": "werbung", "label": "Werbe-Look", "palette": ["#f0efe9", "#c9a227", "#151515"] }
+    {
+      "id": "ultra",
+      "label": "Ultra Realistisch",
+      "palette": [
+        "#0d1b2a",
+        "#415a77",
+        "#e0e1dd"
+      ]
+    },
+    {
+      "id": "cyberpunk",
+      "label": "Cyberpunk",
+      "palette": [
+        "#12042b",
+        "#7b2ff7",
+        "#00f0ff"
+      ]
+    },
+    {
+      "id": "cinematic",
+      "label": "Cinematic",
+      "palette": [
+        "#1b1b1f",
+        "#4a3f6b",
+        "#f4a259"
+      ]
+    },
+    {
+      "id": "anime",
+      "label": "Anime",
+      "palette": [
+        "#141e46",
+        "#ff6fae",
+        "#ffe36e"
+      ]
+    },
+    {
+      "id": "noir",
+      "label": "Film Noir",
+      "palette": [
+        "#0a0a0a",
+        "#3a3a3a",
+        "#d0d0d0"
+      ]
+    },
+    {
+      "id": "doku",
+      "label": "Dokumentarisch",
+      "palette": [
+        "#12261e",
+        "#3e7c59",
+        "#d8c99b"
+      ]
+    },
+    {
+      "id": "neon",
+      "label": "Neon Dreams",
+      "palette": [
+        "#17002b",
+        "#ff2e97",
+        "#22e1ff"
+      ]
+    },
+    {
+      "id": "retro",
+      "label": "Retro Film",
+      "palette": [
+        "#2b1d0e",
+        "#a0522d",
+        "#ffd9a0"
+      ]
+    },
+    {
+      "id": "fantasy",
+      "label": "Fantasy",
+      "palette": [
+        "#101b3a",
+        "#2e8b8b",
+        "#f2e2a8"
+      ]
+    },
+    {
+      "id": "werbung",
+      "label": "Werbe-Look",
+      "palette": [
+        "#f0efe9",
+        "#c9a227",
+        "#151515"
+      ]
+    }
   ],
   "camera": {
-    "movement": ["statisch", "pan", "tilt", "dolly", "zoom", "orbit", "handheld", "crane", "tracking", "push-in", "pull-out", "aerial", "arc", "whip-pan", "vertigo", "time-lapse", "POV"],
-    "angle": ["eye-level", "low", "high", "dutch", "birds-eye", "worms-eye", "over-shoulder", "front", "profil", "POV"],
-    "lens": ["14mm", "24mm", "35mm", "50mm", "85mm", "135mm", "200mm", "macro", "fisheye", "anamorph"],
-    "light": ["golden-hour", "blau", "neon", "nacht", "studio", "gegenlicht", "regen", "kerzen", "mondlicht", "hart", "softbox", "silhouett"]
+    "movement": [
+      "statisch",
+      "pan",
+      "tilt",
+      "dolly",
+      "zoom",
+      "orbit",
+      "handheld",
+      "crane",
+      "tracking",
+      "push-in",
+      "pull-out",
+      "aerial",
+      "arc",
+      "whip-pan",
+      "vertigo",
+      "time-lapse",
+      "POV"
+    ],
+    "angle": [
+      "eye-level",
+      "low",
+      "high",
+      "dutch",
+      "birds-eye",
+      "worms-eye",
+      "over-shoulder",
+      "front",
+      "profil",
+      "POV"
+    ],
+    "lens": [
+      "14mm",
+      "24mm",
+      "35mm",
+      "50mm",
+      "85mm",
+      "135mm",
+      "200mm",
+      "macro",
+      "fisheye",
+      "anamorph"
+    ],
+    "light": [
+      "golden-hour",
+      "blau",
+      "neon",
+      "nacht",
+      "studio",
+      "gegenlicht",
+      "regen",
+      "kerzen",
+      "mondlicht",
+      "hart",
+      "softbox",
+      "silhouett"
+    ]
   },
   "transitions": [
-    { "id": "crossfade", "label": "Nahtlos (Crossfade)" },
-    { "id": "cut", "label": "Harter Cut" },
-    { "id": "dissolve", "label": "Überblende (Dissolve)" },
-    { "id": "fade-black", "label": "Fade → Schwarz" },
-    { "id": "fade-white", "label": "Fade → Weiß" },
-    { "id": "zoom", "label": "Zoom-Übergang" },
-    { "id": "slide", "label": "Slide" },
-    { "id": "flash", "label": "Lichtblitz" },
-    { "id": "wipe", "label": "Wisch (Wipe)" },
-    { "id": "glitch", "label": "Glitch-Cut" }
+    {
+      "id": "crossfade",
+      "label": "Nahtlos (Crossfade)"
+    },
+    {
+      "id": "cut",
+      "label": "Harter Cut"
+    },
+    {
+      "id": "dissolve",
+      "label": "Überblende (Dissolve)"
+    },
+    {
+      "id": "fade-black",
+      "label": "Fade → Schwarz"
+    },
+    {
+      "id": "fade-white",
+      "label": "Fade → Weiß"
+    },
+    {
+      "id": "zoom",
+      "label": "Zoom-Übergang"
+    },
+    {
+      "id": "slide",
+      "label": "Slide"
+    },
+    {
+      "id": "flash",
+      "label": "Lichtblitz"
+    },
+    {
+      "id": "wipe",
+      "label": "Wisch (Wipe)"
+    },
+    {
+      "id": "glitch",
+      "label": "Glitch-Cut"
+    }
   ],
   "effects": [
-    { "id": "filmkorn", "label": "Filmkorn" },
-    { "id": "letterbox", "label": "Letterbox 2.39:1" },
-    { "id": "vignette", "label": "Vignette" },
-    { "id": "bokeh", "label": "Bokeh" },
-    { "id": "bloom", "label": "Bloom / Glow" },
-    { "id": "chroma", "label": "Chromatic Aberration" },
-    { "id": "glitch", "label": "Glitch" },
-    { "id": "shake", "label": "Kamerawackeln" },
-    { "id": "lightleak", "label": "Light Leak" },
-    { "id": "zeitlupe", "label": "Zeitlupe" },
-    { "id": "speedramp", "label": "Speed-Ramp" },
-    { "id": "ueberbelichtet", "label": "Überbelichtet" }
+    {
+      "id": "filmkorn",
+      "label": "Filmkorn"
+    },
+    {
+      "id": "letterbox",
+      "label": "Letterbox 2.39:1"
+    },
+    {
+      "id": "vignette",
+      "label": "Vignette"
+    },
+    {
+      "id": "bokeh",
+      "label": "Bokeh"
+    },
+    {
+      "id": "bloom",
+      "label": "Bloom / Glow"
+    },
+    {
+      "id": "chroma",
+      "label": "Chromatic Aberration"
+    },
+    {
+      "id": "glitch",
+      "label": "Glitch"
+    },
+    {
+      "id": "shake",
+      "label": "Kamerawackeln"
+    },
+    {
+      "id": "lightleak",
+      "label": "Light Leak"
+    },
+    {
+      "id": "zeitlupe",
+      "label": "Zeitlupe"
+    },
+    {
+      "id": "speedramp",
+      "label": "Speed-Ramp"
+    },
+    {
+      "id": "ueberbelichtet",
+      "label": "Überbelichtet"
+    }
   ],
-  "fade": { "in": 1.2, "out": 2.5, "color": "#000000" },
+  "fade": {
+    "in": 1.2,
+    "out": 2.5,
+    "color": "#000000"
+  },
+  "formats": [
+    {
+      "id": "youtube",
+      "label": "YouTube Video",
+      "w": 1920,
+      "h": 1080,
+      "ratio": "16:9",
+      "max": 0,
+      "hint": "quer klassisch"
+    },
+    {
+      "id": "ytshort",
+      "label": "YouTube Short",
+      "w": 1080,
+      "h": 1920,
+      "ratio": "9:16",
+      "max": 60,
+      "hint": "hochkant, max 60 s"
+    },
+    {
+      "id": "tiktok",
+      "label": "TikTok",
+      "w": 1080,
+      "h": 1920,
+      "ratio": "9:16",
+      "max": 180,
+      "hint": "hochkant"
+    },
+    {
+      "id": "reels",
+      "label": "Instagram Reel",
+      "w": 1080,
+      "h": 1920,
+      "ratio": "9:16",
+      "max": 90,
+      "hint": "hochkant"
+    },
+    {
+      "id": "fbreel",
+      "label": "Facebook Reel",
+      "w": 1080,
+      "h": 1920,
+      "ratio": "9:16",
+      "max": 90,
+      "hint": "hochkant"
+    },
+    {
+      "id": "fbfeed",
+      "label": "Facebook Feed",
+      "w": 1080,
+      "h": 1080,
+      "ratio": "1:1",
+      "max": 0,
+      "hint": "quadratisch"
+    },
+    {
+      "id": "x",
+      "label": "X / Twitter",
+      "w": 1280,
+      "h": 720,
+      "ratio": "16:9",
+      "max": 0,
+      "hint": "quer kompakt"
+    },
+    {
+      "id": "podcastclip",
+      "label": "Podcast-Clip",
+      "w": 1080,
+      "h": 1080,
+      "ratio": "1:1",
+      "max": 0,
+      "hint": "quadratisch"
+    }
+  ],
+  "posting": {
+    "youtube": {
+      "label": "YouTube",
+      "endpoint": "https://n8n.example.com/webhook/post",
+      "open": "https://www.youtube.com/upload"
+    },
+    "tiktok": {
+      "label": "TikTok",
+      "endpoint": "",
+      "open": "https://www.tiktok.com/upload"
+    },
+    "instagram": {
+      "label": "Instagram",
+      "endpoint": "",
+      "open": "https://www.instagram.com/"
+    },
+    "facebook": {
+      "label": "Facebook",
+      "endpoint": "",
+      "open": "https://www.facebook.com/reels/create/"
+    },
+    "x": {
+      "label": "X / Twitter",
+      "endpoint": "",
+      "open": "https://x.com/compose/post"
+    },
+    "custom": {
+      "label": "Eigener Link / n8n-Webhook",
+      "endpoint": ""
+    }
+  },
   "vibes": [
-    { "id": "rnb", "label": "R&B", "kind": "musik", "pace": 8, "beat": true, "transition": "dissolve", "effect": "bloom", "camera": { "movement": "dolly", "angle": "low", "lens": "50mm", "light": "neon" }, "hint": "smooth, warm, langsame Kamerafahrten, weiche Übergänge, Glow" },
-    { "id": "pop", "label": "Pop", "kind": "musik", "pace": 6, "beat": true, "transition": "crossfade", "effect": "bloom", "camera": { "movement": "pan", "angle": "eye-level", "lens": "35mm", "light": "studio" }, "hint": "bunt, energetisch, Schnitte im Beat, helle Looks" },
-    { "id": "techno", "label": "Techno", "kind": "musik", "pace": 4, "beat": true, "transition": "glitch", "effect": "glitch", "camera": { "movement": "handheld", "angle": "dutch", "lens": "24mm", "light": "neon" }, "hint": "dunkel, Stroboskop, industriell, harte Schnitte auf den Beat" },
-    { "id": "drill", "label": "Drill", "kind": "musik", "pace": 6, "beat": true, "transition": "cut", "effect": "filmkorn", "camera": { "movement": "handheld", "angle": "low", "lens": "24mm", "light": "hart" }, "hint": "roh, grauer Drill-Look, aggressive Schnitte, Slow-Mo-Snippets" },
-    { "id": "rap", "label": "Rap / Hip-Hop", "kind": "musik", "pace": 6, "beat": true, "transition": "cut", "effect": "filmkorn", "camera": { "movement": "tracking", "angle": "low", "lens": "35mm", "light": "nacht" }, "hint": "urban, Straße, harte Cuts, Performance-Nahschnitte" },
-    { "id": "trap", "label": "Trap", "kind": "musik", "pace": 5, "beat": true, "transition": "flash", "effect": "speedramp", "camera": { "movement": "zoom", "angle": "dutch", "lens": "24mm", "light": "neon" }, "hint": "Speed-Ramps, Neon, dichte Cuts" },
-    { "id": "rock", "label": "Rock", "kind": "musik", "pace": 5, "beat": true, "transition": "cut", "effect": "shake", "camera": { "movement": "handheld", "angle": "low", "lens": "24mm", "light": "gegenlicht" }, "hint": "Bühne, Gegenlicht, Kamerawackeln, Live-Energie" },
-    { "id": "edm", "label": "EDM", "kind": "musik", "pace": 4, "beat": true, "transition": "zoom", "effect": "lightleak", "camera": { "movement": "crane", "angle": "high", "lens": "18mm", "light": "neon" }, "hint": "Festival, Lichtblitze, Drohnen-Sicht, Build-ups" },
-    { "id": "afrobeats", "label": "Afrobeats", "kind": "musik", "pace": 6, "beat": true, "transition": "crossfade", "effect": "lightleak", "camera": { "movement": "orbit", "angle": "eye-level", "lens": "35mm", "light": "golden-hour" }, "hint": "sonnig, farbenfroh, tanzend, weiche Übergänge" },
-    { "id": "lofi", "label": "Lo-Fi", "kind": "musik", "pace": 10, "beat": true, "transition": "dissolve", "effect": "filmkorn", "camera": { "movement": "statisch", "angle": "eye-level", "lens": "50mm", "light": "kerzen" }, "hint": "ruhig, Filmkorn, warm, lange Einstellungen" },
-    { "id": "nachrichten", "label": "Nachrichten", "kind": "faceless", "pace": 8, "beat": false, "transition": "cut", "effect": "letterbox", "camera": { "movement": "statisch", "angle": "eye-level", "lens": "50mm", "light": "studio" }, "hint": "seriöses News-Setting, Lower-Third-Optik, neutrales Studiolicht, klare Cuts" },
-    { "id": "trailer", "label": "Trailer", "kind": "faceless", "pace": 5, "beat": false, "transition": "fade-black", "effect": "vignette", "camera": { "movement": "push-in", "angle": "low", "lens": "35mm", "light": "gegenlicht" }, "hint": "episch, Fade-to-Black-Schnitte, dramatische Zooms, Spannungsbogen" },
-    { "id": "teaser", "label": "Teaser", "kind": "faceless", "pace": 3, "beat": false, "transition": "flash", "effect": "glitch", "camera": { "movement": "whip-pan", "angle": "dutch", "lens": "24mm", "light": "hart" }, "hint": "kurz, knackig, Blitze, Tempo, offene Fragen" },
-    { "id": "motivation", "label": "Motivation", "kind": "faceless", "pace": 8, "beat": false, "transition": "dissolve", "effect": "bloom", "camera": { "movement": "crane", "angle": "high", "lens": "35mm", "light": "golden-hour" }, "hint": "aufsteigende Fahrten, Sonnenaufgang, weiche Überblendungen, Wärme" },
-    { "id": "doku", "label": "Doku", "kind": "faceless", "pace": 10, "beat": false, "transition": "crossfade", "effect": "vignette", "camera": { "movement": "tracking", "angle": "eye-level", "lens": "35mm", "light": "nacht" }, "hint": "ruhige Beobachtung, natürliches Licht, lange Einstellungen" },
-    { "id": "podcast", "label": "Podcast-Clip", "kind": "faceless", "pace": 12, "beat": false, "transition": "cut", "effect": "", "camera": { "movement": "statisch", "angle": "eye-level", "lens": "50mm", "light": "softbox" }, "hint": "cleanes Studio, statisch, Fokus aufs Gesagte" }
+    {
+      "id": "rnb",
+      "label": "R&B",
+      "kind": "musik",
+      "pace": 8,
+      "beat": true,
+      "transition": "dissolve",
+      "effect": "bloom",
+      "camera": {
+        "movement": "dolly",
+        "angle": "low",
+        "lens": "50mm",
+        "light": "neon"
+      },
+      "hint": "smooth, warm, langsame Kamerafahrten, weiche Übergänge, Glow"
+    },
+    {
+      "id": "pop",
+      "label": "Pop",
+      "kind": "musik",
+      "pace": 6,
+      "beat": true,
+      "transition": "crossfade",
+      "effect": "bloom",
+      "camera": {
+        "movement": "pan",
+        "angle": "eye-level",
+        "lens": "35mm",
+        "light": "studio"
+      },
+      "hint": "bunt, energetisch, Schnitte im Beat, helle Looks"
+    },
+    {
+      "id": "techno",
+      "label": "Techno",
+      "kind": "musik",
+      "pace": 4,
+      "beat": true,
+      "transition": "glitch",
+      "effect": "glitch",
+      "camera": {
+        "movement": "handheld",
+        "angle": "dutch",
+        "lens": "24mm",
+        "light": "neon"
+      },
+      "hint": "dunkel, Stroboskop, industriell, harte Schnitte auf den Beat"
+    },
+    {
+      "id": "drill",
+      "label": "Drill",
+      "kind": "musik",
+      "pace": 6,
+      "beat": true,
+      "transition": "cut",
+      "effect": "filmkorn",
+      "camera": {
+        "movement": "handheld",
+        "angle": "low",
+        "lens": "24mm",
+        "light": "hart"
+      },
+      "hint": "roh, grauer Drill-Look, aggressive Schnitte, Slow-Mo-Snippets"
+    },
+    {
+      "id": "rap",
+      "label": "Rap / Hip-Hop",
+      "kind": "musik",
+      "pace": 6,
+      "beat": true,
+      "transition": "cut",
+      "effect": "filmkorn",
+      "camera": {
+        "movement": "tracking",
+        "angle": "low",
+        "lens": "35mm",
+        "light": "nacht"
+      },
+      "hint": "urban, Straße, harte Cuts, Performance-Nahschnitte"
+    },
+    {
+      "id": "trap",
+      "label": "Trap",
+      "kind": "musik",
+      "pace": 5,
+      "beat": true,
+      "transition": "flash",
+      "effect": "speedramp",
+      "camera": {
+        "movement": "zoom",
+        "angle": "dutch",
+        "lens": "24mm",
+        "light": "neon"
+      },
+      "hint": "Speed-Ramps, Neon, dichte Cuts"
+    },
+    {
+      "id": "rock",
+      "label": "Rock",
+      "kind": "musik",
+      "pace": 5,
+      "beat": true,
+      "transition": "cut",
+      "effect": "shake",
+      "camera": {
+        "movement": "handheld",
+        "angle": "low",
+        "lens": "24mm",
+        "light": "gegenlicht"
+      },
+      "hint": "Bühne, Gegenlicht, Kamerawackeln, Live-Energie"
+    },
+    {
+      "id": "edm",
+      "label": "EDM",
+      "kind": "musik",
+      "pace": 4,
+      "beat": true,
+      "transition": "zoom",
+      "effect": "lightleak",
+      "camera": {
+        "movement": "crane",
+        "angle": "high",
+        "lens": "18mm",
+        "light": "neon"
+      },
+      "hint": "Festival, Lichtblitze, Drohnen-Sicht, Build-ups"
+    },
+    {
+      "id": "afrobeats",
+      "label": "Afrobeats",
+      "kind": "musik",
+      "pace": 6,
+      "beat": true,
+      "transition": "crossfade",
+      "effect": "lightleak",
+      "camera": {
+        "movement": "orbit",
+        "angle": "eye-level",
+        "lens": "35mm",
+        "light": "golden-hour"
+      },
+      "hint": "sonnig, farbenfroh, tanzend, weiche Übergänge"
+    },
+    {
+      "id": "lofi",
+      "label": "Lo-Fi",
+      "kind": "musik",
+      "pace": 10,
+      "beat": true,
+      "transition": "dissolve",
+      "effect": "filmkorn",
+      "camera": {
+        "movement": "statisch",
+        "angle": "eye-level",
+        "lens": "50mm",
+        "light": "kerzen"
+      },
+      "hint": "ruhig, Filmkorn, warm, lange Einstellungen"
+    },
+    {
+      "id": "nachrichten",
+      "label": "Nachrichten",
+      "kind": "faceless",
+      "pace": 8,
+      "beat": false,
+      "transition": "cut",
+      "effect": "letterbox",
+      "camera": {
+        "movement": "statisch",
+        "angle": "eye-level",
+        "lens": "50mm",
+        "light": "studio"
+      },
+      "hint": "seriöses News-Setting, Lower-Third-Optik, neutrales Studiolicht, klare Cuts"
+    },
+    {
+      "id": "trailer",
+      "label": "Trailer",
+      "kind": "faceless",
+      "pace": 5,
+      "beat": false,
+      "transition": "fade-black",
+      "effect": "vignette",
+      "camera": {
+        "movement": "push-in",
+        "angle": "low",
+        "lens": "35mm",
+        "light": "gegenlicht"
+      },
+      "hint": "episch, Fade-to-Black-Schnitte, dramatische Zooms, Spannungsbogen"
+    },
+    {
+      "id": "teaser",
+      "label": "Teaser",
+      "kind": "faceless",
+      "pace": 3,
+      "beat": false,
+      "transition": "flash",
+      "effect": "glitch",
+      "camera": {
+        "movement": "whip-pan",
+        "angle": "dutch",
+        "lens": "24mm",
+        "light": "hart"
+      },
+      "hint": "kurz, knackig, Blitze, Tempo, offene Fragen"
+    },
+    {
+      "id": "motivation",
+      "label": "Motivation",
+      "kind": "faceless",
+      "pace": 8,
+      "beat": false,
+      "transition": "dissolve",
+      "effect": "bloom",
+      "camera": {
+        "movement": "crane",
+        "angle": "high",
+        "lens": "35mm",
+        "light": "golden-hour"
+      },
+      "hint": "aufsteigende Fahrten, Sonnenaufgang, weiche Überblendungen, Wärme"
+    },
+    {
+      "id": "doku",
+      "label": "Doku",
+      "kind": "faceless",
+      "pace": 10,
+      "beat": false,
+      "transition": "crossfade",
+      "effect": "vignette",
+      "camera": {
+        "movement": "tracking",
+        "angle": "eye-level",
+        "lens": "35mm",
+        "light": "nacht"
+      },
+      "hint": "ruhige Beobachtung, natürliches Licht, lange Einstellungen"
+    },
+    {
+      "id": "podcast",
+      "label": "Podcast-Clip",
+      "kind": "faceless",
+      "pace": 12,
+      "beat": false,
+      "transition": "cut",
+      "effect": "",
+      "camera": {
+        "movement": "statisch",
+        "angle": "eye-level",
+        "lens": "50mm",
+        "light": "softbox"
+      },
+      "hint": "cleanes Studio, statisch, Fokus aufs Gesagte"
+    }
   ],
   "providers": {
     "image": {

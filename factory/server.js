@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const Store = require('./lib/store');
 const gen = require('./lib/gen');
 const media = require('./lib/media');
+const zipMod = require('./lib/zip');
 
 const ROOT = __dirname;
 const PUB = path.join(ROOT, 'public');
@@ -82,6 +83,7 @@ route('PUT', /^\/api\/factory\/cfg$/, async (req, res, m, url, auth) => {
   if (body.providers) CFG.providers = body.providers;
   if (body.styles) CFG.styles = body.styles;
   if (body.camera) CFG.camera = body.camera;
+  if (body.posting) CFG.posting = body.posting;
   fs.writeFileSync(CFG_FILE, JSON.stringify(CFG, null, 2));
   json(res, 200, { ok: true, cfg: CFG });
 });
@@ -248,6 +250,33 @@ route('GET', /^\/api\/factory\/persona-files\/([\w-]+)\/(.+)$/, async (req, res,
   const full = path.join(dir, rel);
   if (!full.startsWith(dir)) return json(res, 403, { error: 'pfad verboten' });
   sendFile(res, full);
+});
+
+// export: komplettes Projekt-Paket als ZIP (Download-Button)
+route('GET', /^\/api\/factory\/projects\/([\w-]+)\/export\.zip$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const dir = store.projFileDir(auth.user, m[1]);
+  const entries = [{ name: 'project.json', data: Buffer.from(JSON.stringify(proj, null, 2)) }];
+  const walk = (sub) => {
+    const d = path.join(dir, sub);
+    if (!fs.existsSync(d)) return;
+    for (const f of fs.readdirSync(d)) {
+      const full = path.join(d, f);
+      const st = fs.statSync(full);
+      if (st.isDirectory()) walk(path.join(sub, f));
+      else entries.push({ name: (sub ? sub + '/' : '') + f, data: fs.readFileSync(full) });
+    }
+  };
+  walk('');
+  const buf = zipMod.zip(entries);
+  res.writeHead(200, {
+    'Content-Type': 'application/zip',
+    'Content-Disposition': `attachment; filename="aura-${proj.id}.zip"`,
+    'Content-Length': buf.length
+  });
+  res.end(buf);
 });
 
 // files (pics, uploads, storyboard) — auth via header or ?token=

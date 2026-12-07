@@ -153,8 +153,8 @@ function generatePics(project, filesDir, cfg) {
   const picsDir = path.join(filesDir, 'pics');
   fs.mkdirSync(picsDir, { recursive: true });
   const res = String((project.style && project.style.resolution) || '1280x720').split('x');
-  const w = Math.max(320, Math.min(1920, parseInt(res[0], 10) || 1280));
-  const h = Math.max(180, Math.min(1080, parseInt(res[1], 10) || 720));
+  const w = Math.max(320, Math.min(2560, parseInt(res[0], 10) || 1280));
+  const h = Math.max(180, Math.min(2560, parseInt(res[1], 10) || 720));
 
   let made = 0;
   (project.scenes || []).forEach((sc, i) => {
@@ -218,6 +218,7 @@ function buildVideo(project, filesDir, cfg) {
     name: project.name,
     style: project.style,
     vibe: project.vibe || null,
+    format: project.format || null,
     cast: (project.cast || []).map((c) => ({ id: c.id, name: c.name, faceSeed: c.faceSeed || faceSeed(c.id), face: c.face || '', outfit: c.outfit || '', voiceDesc: c.voiceDesc || '' })),
     fps: (project.style && project.style.fps) || 24,
     resolution: (project.style && project.style.resolution) || '1280x720',
@@ -256,7 +257,7 @@ figcaption{text-align:center;opacity:.7;font-size:12px}
 .meta{opacity:.7;font-size:14px}
 </style></head><body>
 <h1>${m.name}</h1>
-<p class="meta">Style: ${m.style ? m.style.preset : ''} · Vibe: ${esc(m.vibe || '—')} · ${m.resolution} · ${m.fps} fps · Laufzeit ${m.total_duration}s · Fade-In ${m.fade ? m.fade.in : 0}s · Fade-Out ${m.fade ? m.fade.out : 0}s (${m.fade ? m.fade.color : '#000'})</p>
+<p class="meta">Style: ${m.style ? m.style.preset : ''} · Vibe: ${esc(m.vibe || '—')} · Format: ${esc(m.format || '—')} · ${m.resolution} · ${m.fps} fps · Laufzeit ${m.total_duration}s · Fade-In ${m.fade ? m.fade.in : 0}s · Fade-Out ${m.fade ? m.fade.out : 0}s (${m.fade ? m.fade.color : '#000'})</p>
 <p class="meta">CAST: ${(m.cast || []).map((c) => `${esc(c.name)} [LOCK ${esc(c.faceSeed)}]`).join(' · ') || '—'}</p>
 ${scenes}
 </body></html>`;

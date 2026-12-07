@@ -116,6 +116,7 @@ class Store {
       lipsync: { mode: 'news', text: '', voice: 'default' },
       vibe: '',
       cast: [],
+      format: 'youtube',
       fade: { in: 1.2, out: 2.5, color: '#000000' },
       fxGlobal: [],
       production: { picsDone: false, videoDone: false }

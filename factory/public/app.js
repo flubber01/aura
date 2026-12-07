@@ -74,6 +74,10 @@ async function loadCfg() {
   fill($('#camLens'), c.camera.lens);
   fill($('#camLight'), c.camera.light);
   $('#transDefault').innerHTML = c.transitions.map((t) => `<option value="${t.id}">${t.label}</option>`).join('');
+  $('#formatSel').innerHTML = (c.formats || []).map((f) => `<option value="${f.id}">${f.label} — ${f.ratio}</option>`).join('');
+  $('#postingEndpoints').innerHTML = Object.entries(c.posting || {}).map(([k, v]) =>
+    `<label>${v.label} <input data-postep="${k}" value="${attr(v.endpoint || '')}" placeholder="${v.open ? 'Endpoint — sonst öffnet: ' + v.open : 'Webhook-/Upload-Endpoint (z. B. n8n)'}"></label>`
+  ).join('');
   $('#epWhisper').value = c.providers.whisper.endpoint || '';
   $('#epVoice').value = c.providers.voice.endpoint || '';
   $('#epLipsync').value = c.providers.lipsync.endpoint || '';
@@ -85,8 +89,12 @@ async function saveCfg() {
   p.voice.endpoint = $('#epVoice').value.trim();
   p.lipsync.endpoint = $('#epLipsync').value.trim();
   p.image.endpoint = $('#epHF').value.trim();
+  Object.entries(state.cfg.posting || {}).forEach(([k, v]) => {
+    const inp = document.querySelector(`[data-postep="${k}"]`);
+    if (inp) v.endpoint = inp.value.trim();
+  });
   try {
-    await api('/cfg', { method: 'PUT', body: { providers: p } });
+    await api('/cfg', { method: 'PUT', body: { providers: p, posting: state.cfg.posting } });
     $('#cfgInfo').textContent = 'Endpoints gespeichert ✓';
     $('#cfgInfo').style.color = 'var(--ok)';
   } catch (e) {
@@ -146,6 +154,7 @@ function renderAll() {
   renderStyle();
   renderCamera();
   renderVibeCast();
+  renderFormat();
   renderSchnitt();
   renderUploads();
   renderScenes();
@@ -401,6 +410,134 @@ function ensureCast(name) {
     cast.push(c);
   }
   return c;
+}
+
+// ---------------- Format · Posting · Drehbuch-Analyse ----------------
+function renderFormat() {
+  const f = (state.cfg.formats || []).find((x) => x.id === state.project.format) || (state.cfg.formats || [])[0];
+  if (!f) return;
+  $('#formatSel').value = f.id;
+  $('#formatInfo').textContent = `${f.ratio} · ${f.w}×${f.h}${f.max ? ' · max ' + f.max + ' s' : ''} · ${f.hint}`;
+  const pw = $('#playerWrap');
+  if (pw) pw.style.aspectRatio = `${f.w} / ${f.h}`;
+}
+function applyFormat(id) {
+  const f = (state.cfg.formats || []).find((x) => x.id === id);
+  if (!f) return;
+  state.project.format = id;
+  state.project.style.resolution = f.w + 'x' + f.h;
+  touch();
+  renderFormat();
+}
+
+function analyzeScript() {
+  const raw = (($('#textImport').value || '') + '\n' + ($('#drehbuch').value || '')).trim();
+  if (!raw) {
+    $('#analyzeInfo').style.color = 'var(--err)';
+    $('#analyzeInfo').textContent = 'Kein Drehbuch da — Text einfügen oder .txt hochladen.';
+    return;
+  }
+  const has = (w) => new RegExp('(^|[^a-z0-9])' + String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)', 'i').test(raw);
+  const found = [];
+
+  // Output-Format
+  const fmts = state.cfg.formats || [];
+  let f = fmts.find((x) => (x.id.length > 2 && has(x.id)) || has(x.label.toLowerCase()));
+  if (!f && /(tiktok|short|reel|hochkant|9\s*:\s*16)/i.test(raw)) f = fmts.find((x) => x.id === 'tiktok');
+  if (!f && /(youtube|16\s*:\s*9|querformat)/i.test(raw)) f = fmts.find((x) => x.id === 'youtube');
+  if (f) { applyFormat(f.id); found.push('Format ' + f.label); }
+
+  // Vibe / Genre (inkl. Aliasse)
+  let vibe = (state.cfg.vibes || []).find((x) => has(x.id) || has(x.label.toLowerCase()));
+  if (!vibe && /r\s*&\s*b|rythm/i.test(raw)) vibe = (state.cfg.vibes || []).find((x) => x.id === 'rnb');
+  if (!vibe && /\bnews\b|nachrichten/i.test(raw)) vibe = (state.cfg.vibes || []).find((x) => x.id === 'nachrichten');
+  if (vibe) found.push('Vibe ' + vibe.label);
+
+  // Style
+  const s = (state.cfg.styles || []).find((x) => has(x.id) || has(x.label.toLowerCase()));
+  if (s) { state.project.style.preset = s.id; found.push('Style ' + s.label); }
+
+  // Effekte
+  const fx = (state.cfg.effects || []).filter((x) => has(x.id) || has(x.label.toLowerCase()));
+  if (fx.length) {
+    state.project.fxGlobal = [...new Set([...(state.project.fxGlobal || []), ...fx.map((x) => x.id)])];
+    found.push('FX ' + fx.map((x) => x.label).join('/'));
+  }
+
+  // Übergang
+  const tr = (state.cfg.transitions || []).find((x) => has(x.id) || has(x.label.toLowerCase()));
+  if (tr) { state.project.transitionDefault = tr.id; found.push('Übergang ' + tr.label); }
+
+  // BPM
+  const bpm = raw.match(/(\d{2,3})\s*bpm/i);
+  if (bpm) { state.project.audio.bpm = parseInt(bpm[1], 10); found.push('BPM ' + bpm[1]); }
+
+  // Fade
+  if (/fade[\s-]?out|ausblenden/i.test(raw)) { found.push('Fade-Out'); }
+  if (/fade[\s-]?in|einblenden/i.test(raw)) { found.push('Fade-In'); }
+
+  // Titel
+  const title = raw.match(/(?:titel|title|name)\s*:\s*(.+)/i);
+  if (title) { state.project.name = title[1].trim().slice(0, 120); found.push('Titel „' + state.project.name + '“'); }
+
+  // Szenen aus Text erzeugen, falls noch leer
+  if (!(state.project.scenes || []).length) {
+    const scenes = parseTextToScenes(raw, 6);
+    scenes.forEach((sc) => {
+      if (sc._castNames && sc._castNames.length) {
+        sc.cast = sc._castNames.map((n) => ensureCast(n).id);
+        delete sc._castNames;
+      }
+    });
+    if (scenes.length) {
+      state.project.scenes = scenes;
+      found.push(scenes.length + ' Szenen (' + fmt(scenes.reduce((a, x) => a + (x.duration || 0), 0)) + ')');
+    }
+  }
+
+  // Vibe zuletzt anwenden (setzt Kamera/Übergang/Effekt-Defaults auf die Szenen)
+  if (vibe) applyVibe(vibe.id);
+
+  touch(true);
+  renderAll();
+  $('#analyzeInfo').style.color = 'var(--ok)';
+  $('#analyzeInfo').textContent = found.length
+    ? '✓ Auto-Setup: ' + found.join(' · ') + ' — jetzt nur noch GENERATE PICS → ansehen → GENERATE LONG VIDEO.'
+    : 'Keine Specs gefunden — Settings bleiben. Szenen prüfen, dann GENERATE PICS.';
+}
+
+async function doPost(key) {
+  const p = (state.cfg.posting || {})[key];
+  if (!p) return;
+  const st = $('#prodStatus');
+  if (p.endpoint) {
+    st.textContent = 'Sende an ' + p.label + ' …';
+    st.style.color = 'var(--dim)';
+    try {
+      const r = await fetch(p.endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          project: state.project.name,
+          format: state.project.format,
+          duration: (state.project.production && state.project.production.total) || 0,
+          manifest: location.origin + fileUrl('manifest.json'),
+          storyboard: location.origin + fileUrl('storyboard.html'),
+          zip: location.origin + `${API}/projects/${state.project.id}/export.zip?token=${encodeURIComponent(state.token)}`
+        })
+      });
+      st.textContent = r.ok ? 'Gesendet an ' + p.label + ' ✓ — Post läuft über deinen Account/Endpoint.' : 'Endpoint meldet HTTP ' + r.status;
+      st.style.color = r.ok ? 'var(--ok)' : 'var(--err)';
+    } catch (e) {
+      st.textContent = 'Endpoint nicht erreichbar (CORS/Netz) — öffne ' + p.label + ' stattdessen.';
+      st.style.color = 'var(--err)';
+      if (p.open) window.open(p.open, '_blank');
+    }
+  } else {
+    if (p.open) window.open(p.open, '_blank');
+    st.textContent = p.label + ' geöffnet — dort hochladen. Fürs Direkt-Posten Endpoint eintragen (Seitenleiste).';
+    st.style.color = 'var(--dim)';
+  }
 }
 
 // ---------------- scenes ops ----------------
@@ -1109,6 +1246,18 @@ function bind() {
   $('#btnTxtReplace').addEventListener('click', () => textToScenes(true));
   bindSceneEvents();
   bindUploads();
+
+  $('#btnAnalyzeScript').addEventListener('click', analyzeScript);
+  $('#formatSel').addEventListener('change', (e) => applyFormat(e.target.value));
+  $('#btnDownloadZip').addEventListener('click', () => {
+    window.open(`${API}/projects/${state.project.id}/export.zip?token=${encodeURIComponent(state.token)}`, '_blank');
+    $('#prodStatus').textContent = 'Download-Paket (.zip) wird geladen ✓';
+    $('#prodStatus').style.color = 'var(--ok)';
+  });
+  $('#postButtons').addEventListener('click', (e) => {
+    const key = e.target.dataset.post;
+    if (key) doPost(key);
+  });
 
   $('#btnGenPics').addEventListener('click', genPics);
   $('#btnGenVideo').addEventListener('click', genVideo);

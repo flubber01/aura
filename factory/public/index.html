@@ -112,6 +112,12 @@
     </div>
 
     <div class="panel">
+      <h3>📤 Posting &amp; Teilen <small>(Upload über deinen Account)</small></h3>
+      <div id="postingEndpoints"></div>
+      <div class="mini">Ohne Endpoint öffnet der Button die Plattform-Seite; mit Endpoint (z. B. n8n-Webhook) wird direkt gepostet.</div>
+    </div>
+
+    <div class="panel">
       <h3>🔌 Provider / API-Endpoints <small>(Platzhalter — Links eintragen)</small></h3>
       <label>Whisper / whisperflow <input id="epWhisper" placeholder="https://…  (Transkript)"></label>
       <label>Eigene Stimme / TTS <input id="epVoice" placeholder="https://…  (Stimme einspeisen)"></label>
@@ -138,6 +144,12 @@
 
     <div class="panel">
       <h3>1 · Projekt, Kulisse & Drehbuch</h3>
+      <div class="field-row" style="margin-bottom:8px">
+        <label>Output-Format
+          <select id="formatSel"></select>
+        </label>
+        <label style="align-self:end"><span id="formatInfo" class="mini"></span></label>
+      </div>
       <textarea id="drehbuch" rows="3" placeholder="Drehbuch — was wann wo aussieht und passiert, wie die Szenen aussehen sollen…"></textarea>
       <div class="upload-row">
         <div class="dropzone" id="kulisseDrop">
@@ -183,9 +195,11 @@
         <button id="btnTxtUpload" class="ghost">📄 .txt-Datei hochladen</button>
         <input type="file" id="txtInput" accept=".txt,text/plain" hidden>
         <label class="mini">Sek./Szene <input id="secPerScene" type="number" min="1" max="15" value="6" style="width:70px"></label>
-        <button id="btnTextToScenes" class="primary">Szenen aus Text erzeugen</button>
+        <button id="btnTextToScenes" class="ghost">Szenen aus Text erzeugen</button>
         <button id="btnTxtReplace" class="ghost">alle ersetzen</button>
+        <button id="btnAnalyzeScript" class="primary">⚙️ Drehbuch analysieren &amp; Auto-Setup</button>
       </div>
+      <div id="analyzeInfo" class="mini"></div>
     </div>
 
     <div class="panel">
@@ -209,6 +223,18 @@
         <button id="btnGenVideo" class="action alt">🎬 &nbsp;GENERATE LONG VIDEO</button>
       </div>
       <div id="prodStatus" class="mini"></div>
+      <div class="row">
+        <button id="btnDownloadZip" class="primary">⬇ Download-Paket (.zip)</button>
+      </div>
+      <div class="mini" style="margin:6px 0">Direkt posten — über deinen Account via Endpoint/Link (Seitenleiste) oder Plattform öffnen:</div>
+      <div class="row" id="postButtons">
+        <button class="ghost" data-post="youtube">▶ YouTube</button>
+        <button class="ghost" data-post="tiktok">♪ TikTok</button>
+        <button class="ghost" data-post="instagram">◎ Instagram</button>
+        <button class="ghost" data-post="facebook">f Facebook</button>
+        <button class="ghost" data-post="x">𝕏 X</button>
+        <button class="ghost" data-post="custom">🔗 Eigener Link (n8n)</button>
+      </div>
       <div id="playerBox" hidden>
         <div id="playerWrap">
           <div id="player"></div>
