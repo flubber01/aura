@@ -89,11 +89,13 @@ route('GET', /^\/api\/factory\/cfg$/, async (req, res) => {
 route('PUT', /^\/api\/factory\/cfg$/, async (req, res, m, url, auth) => {
   if (!auth) return json(res, 401, { error: 'login nötig' });
   const body = await readJSON(req);
-  if (body.providers) CFG.providers = body.providers;
+  // Merge pro Schlüssel — Teil-PUTs überschreiben nie die übrige Konfiguration
+  if (body.providers) CFG.providers = Object.assign({}, CFG.providers, body.providers);
   if (body.styles) CFG.styles = body.styles;
   if (body.camera) CFG.camera = body.camera;
-  if (body.posting) CFG.posting = body.posting;
-  if (body.brand_kit) CFG.brand_kit = body.brand_kit;
+  if (body.posting) CFG.posting = Object.assign({}, CFG.posting, body.posting);
+  if (body.brand_kit) CFG.brand_kit = Object.assign({}, CFG.brand_kit, body.brand_kit);
+  if (body.bindings) CFG.bindings = Object.assign({}, CFG.bindings, body.bindings);
   fs.writeFileSync(CFG_FILE, JSON.stringify(CFG, null, 2));
   json(res, 200, { ok: true, cfg: CFG });
 });
@@ -291,16 +293,17 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/generate-pics$/, async (req,
   const dir = store.projFileDir(auth.user, m[1]);
   const opts = {
     variant: url.searchParams.get('variant') === 'B' ? 'B' : 'A',
-    styleB: url.searchParams.get('styleB') || ''
+    styleB: url.searchParams.get('styleB') || '',
+    video: url.searchParams.get('video') === '1'
   };
   const out = await gen.generatePics(proj, dir, CFG, opts);
   logMedia(proj, {
     type: opts.variant === 'B' ? 'picsB' : 'pics',
-    label: (out.made || 0) + ' Bilder generiert (Variante ' + opts.variant + ')',
+    label: (out.made || 0) + ' Bilder generiert (Variante ' + opts.variant + ')' + (out.madeVids ? ' · ' + out.madeVids + ' Video-Clips (Video-KI)' : ''),
     count: out.made || 0,
   });
   store.saveProject(auth.user, proj);
-  json(res, 200, { ok: true, made: out.made, variant: opts.variant, project: proj });
+  json(res, 200, { ok: true, made: out.made, madeVids: out.madeVids || 0, variant: opts.variant, project: proj });
 });
 
 // Voice-Over-Queue: Texte pro Szene → Voice-Endpoint (TTS) oder Queue-Placeholder
@@ -708,6 +711,277 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/translate-srt$/, async (req,
   }
 });
 
+// ---------- Studio-Tools 2.0: Atomisierung · Dub · Thumb-A/B · Brand-Render · Stock · Serie · Analytics · Import ----------
+async function llmText(prompt, maxTokens) {
+  const llm = (CFG.providers && (CFG.providers.translate || CFG.providers.llm)) || {};
+  if (!llm.endpoint) return '';
+  const headers = { 'Content-Type': 'application/json' };
+  if (llm.token) headers['Authorization'] = 'Bearer ' + llm.token;
+  const r = await fetch(llm.endpoint, {
+    method: 'POST', headers, signal: AbortSignal.timeout(60000),
+    body: JSON.stringify({ model: llm.model || undefined, prompt, max_tokens: maxTokens || 1500 })
+  });
+  const j = await r.json().catch(() => ({}));
+  return String(j.text || j.response || (j.choices && j.choices[0] && (j.choices[0].text || (j.choices[0].message && j.choices[0].message.content))) || '').trim();
+}
+
+// 🧩 Content-Atomisierung: ein Projekt → Titel, Description, Hashtags, Blog, Thread, Newsletter
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/atomize$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const topic = proj.name || 'Projekt';
+  const story = String(proj.drehbuch || (proj.scenes || []).map((s) => s.what).filter(Boolean).join(' · ')).slice(0, 3000);
+  let atom = null;
+  const raw = await llmText('Erstelle Social-Media-Assets zum Video-Thema "' + topic + '". Grundlage: ' + (story || 'kein Drehbuch') + '. Antworte NUR als JSON: {"titles":["5 Varianten"],"description":"2-3 Sätze","hashtags":["8 Stück mit #"],"blog":"3 Absätze","thread":["4 kurze X-Posts"],"newsletter":"Absatz mit Betreffzeile"}.', 1800).catch(() => '');
+  if (raw) {
+    try {
+      const j = JSON.parse(raw.replace(/^```json|```$/g, '').trim());
+      if (j && (j.titles || j.description)) atom = j;
+    } catch (e) { /* Offline-Fallback */ }
+  }
+  if (!atom) {
+    atom = {
+      titles: [topic + ' — so wird\'s gemacht', 'Behind the Scenes: ' + topic, topic + ' in 60 Sekunden', 'Warum ' + topic + ' gerade jetzt zählt', topic + ' | Creator Case Study'],
+      description: 'Ein Video aus der CREEDSTREETSTUDIO47 Content Creation Factory: ' + topic + '. Mehr davon — volle Serie im Kanal.',
+      hashtags: ['#' + topic.replace(/[^\w]/g, '').slice(0, 20), '#creator', '#contentcreation', '#video', '#shorts', '#behindthescenes', '#storytelling', '#creedstreetstudio47'],
+      blog: '## ' + topic + '\n\nIn diesem Video nehmen wir uns ' + topic + ' vor — visuell verdichtet, klar erzählt.\n\nEntstanden in der AURA Content Creation Factory: Szenen, Bilder, Voice und Schnitt aus einem Workflow.\n\nDer vollständige Clip steht im Kanal — Feedback willkommen.',
+      thread: [topic + ' — der Clip ist live. 🧵', 'Szenen, Bilder, Voice: alles aus einem Factory-Workflow — kein Tool-Chaos.', 'Was würdest du als Nächstes drehen?', 'Mehr Cases & Factory-Insights: CREEDSTREETSTUDIO47'],
+      newsletter: 'Betreff: ' + topic + ' — neues Video & wie es entstanden ist\n\nHallo!\n\nUnser neues Video zum Thema ' + topic + ' ist online. Entstanden ist es komplett in der Content Creation Factory — von der Szene bis zum Export.\n\nViel Freude damit!\n'
+    };
+  }
+  proj.atom = atom;
+  logMedia(proj, { type: 'atomize', label: 'Content-Assets erzeugt (Titel, Description, Hashtags, Blog, Thread, Newsletter)' });
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, atom, source: raw ? 'llm' : 'offline' });
+});
+
+// 🌍 Multi-Language-Dub: Szenen-Texte übersetzen + Voice-Endpoint spricht die Spur ein
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/dub$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const b = await readJSON(req);
+  const lang = String(b.lang || 'en').slice(0, 12);
+  const voiceCfg = (CFG.providers && CFG.providers.voice) || {};
+  if (!voiceCfg.endpoint) return json(res, 400, { error: 'Kein Voice-Endpoint gebunden (⚙️ → Provider → Voice). Ohne TTS-Endpoint kann kein Dub erzeugt werden.' });
+  const texts = (proj.scenes || []).map((s) => (s.lipsync && s.lipsync.text) || s.what || '').filter(Boolean);
+  if (!texts.length) return json(res, 400, { error: 'Keine Szenen-Texte vorhanden (Lipsync-Texte / Was:) — zuerst Drehbuch/Texte füllen.' });
+  const joined = texts.join('\n');
+  let spoken = joined;
+  const tr = (CFG.providers && (CFG.providers.translate || CFG.providers.llm)) || {};
+  if (tr.endpoint) {
+    const out = await llmText('Übersetze diese Erzähltexte nach ' + lang + '. Nur die Übersetzung ausgeben, Zeilenstruktur beibehalten:\n\n' + joined.slice(0, 4000), 1500).catch(() => '');
+    if (out) spoken = out;
+  }
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (voiceCfg.token) headers['Authorization'] = 'Bearer ' + voiceCfg.token;
+    const r = await fetch(voiceCfg.endpoint, {
+      method: 'POST', headers, signal: AbortSignal.timeout(180000),
+      body: JSON.stringify({ text: spoken.slice(0, 5000), voice: (proj.lipsync && proj.lipsync.voice) || voiceCfg.voice || 'default', language: lang })
+    });
+    if (!r.ok) return json(res, 402, { error: 'Voice-Endpoint meldet HTTP ' + r.status });
+    const ct = r.headers.get('content-type') || '';
+    if (!(ct.startsWith('audio/') || ct === 'application/octet-stream')) return json(res, 402, { error: 'Voice-Endpoint liefert kein Audio (Content-Type: ' + ct + ')' });
+    const dir = store.projFileDir(auth.user, proj.id);
+    const outRel = 'export/voice_' + lang + '.mp3';
+    fs.mkdirSync(path.join(dir, 'export'), { recursive: true });
+    fs.writeFileSync(path.join(dir, outRel), Buffer.from(await r.arrayBuffer()));
+    proj.audio = proj.audio || {};
+    proj.audio.dubs = Object.assign({}, proj.audio.dubs, { [lang]: outRel });
+    logMedia(proj, { type: 'dub', label: 'Sprachfassung (' + lang + ') eingesprochen', file: outRel });
+    store.saveProject(auth.user, proj);
+    json(res, 200, { ok: true, file: outRel, lang });
+  } catch (e) {
+    json(res, 400, { error: 'Dub fehlgeschlagen: ' + e.message });
+  }
+});
+
+// 🖼 Thumbnail A/B: drei Varianten (Layout-Stil, Brand-Kit-Farben)
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/thumb-ab$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const dir = store.projFileDir(auth.user, proj.id);
+  const exportDir = path.join(dir, 'export');
+  fs.mkdirSync(exportDir, { recursive: true });
+  const conv = renderMod.resolveConverter(CFG);
+  const w = 1280;
+  const files = [];
+  for (const v of [0, 1, 2]) {
+    const name = ['thumb_a', 'thumb_b', 'thumb_c'][v];
+    const svg = path.join(exportDir, name + '.svg');
+    const png = path.join(exportDir, name + '.png');
+    fs.writeFileSync(svg, gen.makeThumbSVG(proj, CFG, v));
+    await renderMod.convertOne(conv, svg, png, w);
+    files.push('export/' + name + '.png');
+  }
+  logMedia(proj, { type: 'thumbs', label: '3 Thumbnail-Varianten erzeugt (A/B/C)', count: 3 });
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, files });
+});
+
+// 🎬 Brand-Render: Intro/Outro-Karten + Logo-Wasserzeichen aus dem Brand-Kit
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/brand-render$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const dir = store.projFileDir(auth.user, proj.id);
+  const r = await renderMod.renderVideo(proj, CFG, auth.user, dir, null, { branding: true, logo: true, outSuffix: 'branded', burn: !!(proj.schnitt && proj.schnitt.capBurn) });
+  if (r.status !== 'done') return json(res, 400, { error: r.error || 'Brand-Render fehlgeschlagen' });
+  logMedia(proj, { type: 'render', label: 'Brand-Video gerendert (Intro/Outro + Logo)', file: r.file });
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, file: r.file, total: r.total });
+});
+
+// 🎞 Stock-B-Roll: Pexels/Pixabay Suche (⚙️ → Bindings → stock)
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/stock-search$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const b = await readJSON(req);
+  const q = String(b.query || '').slice(0, 120);
+  const n = Math.max(1, Math.min(12, Number(b.count) || 6));
+  const stock = (CFG.bindings && CFG.bindings.stock) || {};
+  if (!stock.token) return json(res, 400, { error: 'Kein Stock-Token gebunden (⚙️ → Bindings → stock, Pexels- oder Pixabay-Key).' });
+  if (!q) return json(res, 400, { error: 'Suchbegriff eingeben.' });
+  try {
+    let items = [];
+    if (stock.provider === 'pixabay') {
+      const r = await fetch('https://pixabay.com/api/videos/?key=' + encodeURIComponent(stock.token) + '&q=' + encodeURIComponent(q) + '&per_page=' + n, { signal: AbortSignal.timeout(30000) });
+      const j = await r.json().catch(() => ({}));
+      items = (j.hits || []).map((h) => ({
+        poster: (h.videos && h.videos.tiny && h.videos.tiny.thumbnail) || h.userImageURL || '',
+        url: (h.videos && h.videos.medium && h.videos.medium.url) || (h.videos && h.videos.large && h.videos.large.url) || '',
+        duration: h.duration, source: 'pixabay'
+      }));
+    } else {
+      const r = await fetch('https://api.pexels.com/videos/search?query=' + encodeURIComponent(q) + '&per_page=' + n, {
+        headers: { 'Authorization': stock.token }, signal: AbortSignal.timeout(30000)
+      });
+      const j = await r.json().catch(() => ({}));
+      items = (j.videos || []).map((v) => {
+        const files = (v.video_files || []).slice().sort((a, b2) => Math.abs((a.width || 0) - 1280) - Math.abs((b2.width || 0) - 1280));
+        return { poster: v.image || '', url: (files[0] && files[0].link) || '', duration: v.duration, source: 'pexels' };
+      }).filter((x) => x.url);
+    }
+    json(res, 200, { ok: true, items });
+  } catch (e) {
+    json(res, 400, { error: 'Stock-Suche fehlgeschlagen: ' + e.message + ' — Token/Netz prüfen (auf dem eigenen Rechner erreichbar).' });
+  }
+});
+
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/stock-add$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const b = await readJSON(req);
+  const dir = store.projFileDir(auth.user, proj.id);
+  try {
+    const target = resolveCloudUrl(b.url);
+    const r = await fetch(target, { signal: AbortSignal.timeout(90000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const buf = Buffer.from(await r.arrayBuffer());
+    const name = String(b.name || 'stock_' + Date.now()).replace(/[^\w.\- ]/g, '_').slice(0, 100);
+    const fname = Date.now().toString(36) + '_' + name;
+    fs.mkdirSync(path.join(dir, 'refs'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'refs', fname), buf);
+    const entry = { name, file: 'refs/' + fname, kind: media.kindOf(name), size: buf.length, uploaded: Date.now() };
+    proj.uploads = proj.uploads || { kulisse: [], refs: [], audio: [] };
+    proj.uploads.refs = proj.uploads.refs || [];
+    proj.uploads.refs.push(entry);
+    logMedia(proj, { type: 'stock', label: 'Stock-B-Roll importiert: ' + name, file: entry.file });
+    store.saveProject(auth.user, proj);
+    json(res, 200, { ok: true, entry, project: proj });
+  } catch (e) {
+    json(res, 400, { error: 'Download fehlgeschlagen: ' + e.message });
+  }
+});
+
+// 📅 Serien-Planung: wiederkehrende Postings in den Kalender
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/series-plan$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const b = await readJSON(req);
+  const start = new Date(b.start || Date.now());
+  if (isNaN(start.getTime())) return json(res, 400, { error: 'Ungültiges Startdatum' });
+  const count = Math.max(1, Math.min(60, Number(b.count) || 7));
+  const every = Math.max(1, Math.min(30, Number(b.everyDays) || 1));
+  const platform = String(b.platform || 'instagram');
+  const note = String(b.note || proj.name || '').slice(0, 120);
+  proj.plan = proj.plan || [];
+  for (let i = 0; i < count; i++) {
+    const at = new Date(start.getTime() + i * every * 86400000);
+    proj.plan.push({ platform, at: at.toISOString().slice(0, 16), note, status: 'geplant', series: true });
+  }
+  logMedia(proj, { type: 'plan', label: 'Serie eingeplant: ' + count + '× ' + platform + ' (alle ' + every + ' Tag(e))' });
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, added: count, project: proj });
+});
+
+// 📈 Analytics: manuelle Views/Likes → Insights-Empfehlungen
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/analytics$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const b = await readJSON(req);
+  const entries = (Array.isArray(b.entries) ? b.entries : [b]).map((e) => ({
+    platform: String(e.platform || 'sonstige').slice(0, 30),
+    at: String(e.at || new Date().toISOString().slice(0, 10)).slice(0, 16),
+    views: Math.max(0, Number(e.views) || 0),
+    likes: Math.max(0, Number(e.likes) || 0),
+  })).slice(0, 100);
+  proj.analytics = (proj.analytics || []).concat(entries).slice(-500);
+  logMedia(proj, { type: 'analytics', label: entries.length + ' Analytics-Eintrag/Entries gespeichert' });
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, count: proj.analytics.length, analytics: proj.analytics });
+});
+
+// 💾 Projekt-Import: AURA-Backup-ZIP → neues Projekt (Portabilität)
+route('POST', /^\/api\/factory\/projects\/import$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const buf = await readBody(req, 220 * 1024 * 1024);
+  if (!buf.length) return json(res, 400, { error: 'Keine ZIP-Daten erhalten — AURA-Backup (.zip) senden.' });
+  let entries;
+  try { entries = zipMod.unzip(buf); } catch (e) { return json(res, 400, { error: 'ZIP unlesbar: ' + e.message }); }
+  const pjEntry = entries.find((e) => e.name === 'project.json');
+  if (!pjEntry) return json(res, 400, { error: 'Keine project.json im ZIP — das ist kein AURA-Projekt-Backup.' });
+  let proj;
+  try { proj = JSON.parse(pjEntry.data.toString('utf8')); } catch (e) { return json(res, 400, { error: 'project.json defekt' }); }
+  if (!proj || typeof proj !== 'object') return json(res, 400, { error: 'project.json defekt' });
+  const existing = store.loadProject(auth.user, proj.id);
+  if (existing) {
+    proj.id = 'p' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+    proj.name = String(proj.name || 'Import') + ' (Import)';
+  }
+  proj.imported = Date.now();
+  const dir = store.projFileDir(auth.user, proj.id);
+  for (const e of entries) {
+    if (e.name === 'project.json') continue;
+    if (e.name.includes('..') || e.name.startsWith('/') || e.name.includes('\\')) continue;
+    const full = path.join(dir, e.name);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, e.data);
+  }
+  logMedia(proj, { type: 'import', label: 'Projekt-Backup importiert (' + entries.length + ' Dateien)' });
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, id: proj.id, name: proj.name });
+});
+
+// 💬 Team-Rollen: admin / editor / viewer
+route('POST', /^\/api\/factory\/team\/role$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  const r = store.setTeamRole(auth.user, String(b.user || ''), String(b.role || 'editor'));
+  if (r.error) return json(res, 400, { error: r.error });
+  json(res, 200, { ok: true, team: r.team });
+});
+
 // ---------- Cloud-Import: Referenzen aus Dropbox / Drive / OneDrive / direkten Links ----------
 function resolveCloudUrl(u) {
   u = String(u || '').trim();
@@ -935,7 +1209,7 @@ route('GET', /^\/api\/factory\/team$/, async (req, res, m, url, auth) => {
   if (!auth) return json(res, 401, { error: 'login nötig' });
   const team = store.teamOf(auth.user);
   if (!team) return json(res, 200, { team: null, members: [], shared: [] });
-  const members = team.members.map((u) => ({ user: u, role: u === team.owner ? 'owner' : 'member', projects: store.listProjects(u).length }));
+  const members = team.members.map((u) => ({ user: u, role: u === team.owner ? 'owner' : ((team.roles && team.roles[u]) || 'member'), projects: store.listProjects(u).length }));
   const shared = [];
   for (const u of team.members) {
     if (u === auth.user) continue;

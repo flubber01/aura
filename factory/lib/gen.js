@@ -211,6 +211,84 @@ async function tryGenImage(cfg, prompt, w, h) {
   }
 }
 
+// Video-KI (img2vid): Bytes (video/*) oder JSON {video|b64|url|data[0]} → MP4-Buffer oder null
+async function tryGenVideo(cfg, prompt, w, h, posterData) {
+  const p = (cfg.providers && cfg.providers.video) || {};
+  if (!p.endpoint || p.type === 'preview') return null;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 300000);
+    const headers = { 'Content-Type': 'application/json' };
+    if (p.token) headers['Authorization'] = 'Bearer ' + p.token;
+    const body = {
+      prompt,
+      negative_prompt: 'blurry, low quality, text, watermark, flicker',
+      width: w, height: h,
+      model: p.model || undefined,
+    };
+    if (posterData) body.image = posterData; // img2vid: letztes Foto als Startframe
+    const r = await fetch(p.endpoint, {
+      method: 'POST', headers, signal: ctrl.signal,
+      body: JSON.stringify(body)
+    });
+    clearTimeout(t);
+    if (!r.ok) return null;
+    const ct = r.headers.get('content-type') || '';
+    if (ct.startsWith('video/') || ct === 'application/octet-stream') {
+      return Buffer.from(await r.arrayBuffer());
+    }
+    const j = await r.json().catch(() => ({}));
+    let b64 = j.video || j.b64 || j.b64_json || (j.videos && j.videos[0]) || (j.data && j.data[0] && (j.data[0].b64_json || j.data[0].b64 || j.data[0].url)) || '';
+    b64 = String(b64 || '');
+    if (!b64) return null;
+    if (b64.startsWith('http')) {
+      const rr = await fetch(b64, { signal: AbortSignal.timeout(120000) });
+      if (!rr.ok) return null;
+      return Buffer.from(await rr.arrayBuffer());
+    }
+    return Buffer.from(b64.replace(/^data:.*?;base64,/, '').replace(/^base64,/, ''), 'base64');
+  } catch (e) {
+    return null; // Fallback: Szene bleibt Foto-Clip — nie abbrechen
+  }
+}
+
+// Brand-Card (Intro/Outro): Marken-Kit → SVG
+function makeBrandCardSVG(cfg, project, kind) {
+  const bk = (cfg && cfg.brand_kit) || {};
+  const c1 = bk.color2 || '#0b0b0b';
+  const c2 = bk.color || '#d4af37';
+  const logo = String(bk.logo || (cfg && cfg.branding) || 'AURA 2.0').slice(0, 40);
+  const slogan = String(bk.slogan || '').slice(0, 60);
+  const title = String(project.name || '').slice(0, 42);
+  const fmt = (cfg.formats || []).find((f) => f.id === project.format) || { w: 1280, h: 720 };
+  const w = fmt.w, h = fmt.h;
+  const ts = Math.round(Math.min(w, h) * (kind === 'intro' ? 0.11 : 0.085));
+  const bs = Math.round(Math.min(w, h) * 0.038);
+  const mid = Math.round(h * 0.5);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="#000000"/></linearGradient></defs>
+<rect width="${w}" height="${h}" fill="url(#bg)"/>
+<rect x="0" y="${mid - Math.round(h * 0.006)}" width="${w}" height="${Math.round(h * 0.012)}" fill="${c2}" opacity="0.9"/>
+<text x="${Math.round(w / 2)}" y="${mid - Math.round(h * 0.09)}" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="${ts}" font-weight="bold" letter-spacing="4">${esc(logo)}</text>
+<text x="${Math.round(w / 2)}" y="${mid + Math.round(h * 0.10)}" text-anchor="middle" fill="${c2}" font-family="Arial, sans-serif" font-size="${bs}">${esc(kind === 'intro' ? (slogan || title) : slogan)}</text>
+${kind === 'outro' && title ? `<text x="${Math.round(w / 2)}" y="${mid + Math.round(h * 0.20)}" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="${Math.round(bs * 0.9)}" opacity="0.8">${esc(title)}</text>` : ''}
+<rect x="${Math.round(w * 0.42)}" y="${h - Math.round(h * 0.10)}" width="${Math.round(w * 0.16)}" height="${Math.round(h * 0.006)}" fill="${c2}" opacity="0.7"/>
+</svg>`;
+}
+
+// Logo-Wasserzeichen (für Overlay unten rechts)
+function makeLogoSVG(cfg) {
+  const bk = (cfg && cfg.brand_kit) || {};
+  const logo = String(bk.logo || 'AURA 2.0').slice(0, 30);
+  const c = bk.color || '#d4af37';
+  const w = 720, h = 160;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+<rect x="6" y="6" width="${w - 12}" height="${h - 12}" rx="18" fill="#000000" opacity="0.45"/>
+<rect x="6" y="6" width="${w - 12}" height="${h - 12}" rx="18" fill="none" stroke="${c}" stroke-width="4" opacity="0.9"/>
+<text x="${w / 2}" y="${h / 2 + 22}" text-anchor="middle" fill="${c}" font-family="Arial, sans-serif" font-size="64" font-weight="bold" letter-spacing="3">${esc(logo)}</text>
+</svg>`;
+}
+
 async function generatePics(project, filesDir, cfg, opts) {
   opts = opts || {};
   const variant = opts.variant === 'B' ? 'B' : 'A';
@@ -230,6 +308,7 @@ async function generatePics(project, filesDir, cfg, opts) {
   const brandColor = (cfg && cfg.brand_kit && cfg.brand_kit.color) || '#d4af37';
 
   let made = 0;
+  let madeVids = 0;
   const scenes = project.scenes || [];
   for (let i = 0; i < scenes.length; i++) {
     const sc = scenes[i];
@@ -261,6 +340,21 @@ async function generatePics(project, filesDir, cfg, opts) {
       sc.photoCount = photoCount(sc, cfg);
       sc.pics = list;
     }
+    // Video-KI (img2vid): pro Szene ein Bewegungs-Clip — Fehlschlag → Szene bleibt Foto-Clip
+    if (variant !== 'B' && opts.video) {
+      const vidsDir = path.join(filesDir, 'vids');
+      fs.mkdirSync(vidsDir, { recursive: true });
+      const vprompt = [sc.what, sc.look, sc.where, sc.when, style.label, cam.movement, 'cinematic motion'].filter(Boolean).join(', ');
+      const vbuf = await tryGenVideo(cfg, vprompt, w, h);
+      if (vbuf && vbuf.length > 1024) {
+        const vname = sc.id + '.mp4';
+        fs.writeFileSync(path.join(vidsDir, vname), vbuf);
+        sc.vid = vname;
+        madeVids++;
+      } else {
+        delete sc.vid;
+      }
+    }
   }
   project.production = project.production || {};
   if (variant !== 'B') {
@@ -268,7 +362,7 @@ async function generatePics(project, filesDir, cfg, opts) {
     const first = project.scenes[0] && project.scenes[0].pics && project.scenes[0].pics[0];
     project.thumb = first ? `pics/${first}` : null;
   }
-  return { made };
+  return { made, madeVids };
 }
 
 // ---- long video (Bild→Video): EDL + manifest + portable storyboard + export script ----
@@ -445,7 +539,10 @@ function renderScript(m) {
 }
 
 // ---- Thumbnail-Generator (native Funktion statt Repo) ----
-function makeThumbSVG(project, cfg) {
+function makeThumbSVG(project, cfg, variant) {
+  variant = variant || 0;
+  const bk = (cfg && cfg.brand_kit) || {};
+  const brand = bk.color || '#d4af37';
   const style = styleOf(cfg, project.style && project.style.preset);
   const [c1, c2, c3] = style.palette;
   const fmt = (cfg.formats || []).find((f) => f.id === project.format) || { w: 1280, h: 720, label: '—', ratio: '16:9' };
@@ -453,22 +550,51 @@ function makeThumbSVG(project, cfg) {
   const vibe = (cfg.vibes || []).find((v) => v.id === project.vibe);
   const title = String(project.name || 'AURA 2.0').slice(0, 42);
   const cast = (project.cast || []).map((c) => c.name).slice(0, 4).join(' · ');
+  const slogan = String(bk.slogan || '').slice(0, 60);
   const ts = Math.round(Math.min(w, h) * 0.09);
   const bs = Math.round(Math.min(w, h) * 0.032);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  const logo = String(bk.logo || (cfg && cfg.branding) || 'AURA 2.0');
+  const head = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
+  if (variant === 1) {
+    // Dunkel/Gold — zentrierter Titel + Slogan
+    const ts1 = Math.round(Math.min(w, h) * 0.115);
+    return `${head}
+<defs><radialGradient id="g1"><stop offset="0" stop-color="${brand}" stop-opacity="0.35"/><stop offset="1" stop-color="${bk.color2 || '#0b0b0b'}" stop-opacity="0"/></radialGradient></defs>
+<rect width="${w}" height="${h}" fill="${bk.color2 || '#0b0b0b'}"/>
+<circle cx="${Math.round(w / 2)}" cy="${Math.round(h / 2)}" r="${Math.round(Math.min(w, h) * 0.62)}" fill="url(#g1)"/>
+<rect x="${Math.round(w * 0.30)}" y="${Math.round(h * 0.20)}" width="${Math.round(w * 0.40)}" height="${Math.round(h * 0.008)}" fill="${brand}"/>
+<text x="${Math.round(w / 2)}" y="${Math.round(h * 0.52)}" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="${ts1}" font-weight="bold">${esc(title)}</text>
+<text x="${Math.round(w / 2)}" y="${Math.round(h * 0.66)}" text-anchor="middle" fill="${brand}" font-family="Arial, sans-serif" font-size="${bs}">${esc(slogan || [style.label, vibe ? vibe.label : ''].filter(Boolean).join('  ·  '))}</text>
+<text x="${Math.round(w / 2)}" y="${h - Math.round(h * 0.08)}" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="${Math.round(bs * 0.85)}" opacity="0.7">${esc(logo)}</text>
+</svg>`;
+  }
+  if (variant === 2) {
+    // Diagonaler Split — Cast + Titel unten links, Logo-Badge oben rechts
+    return `${head}
+<defs><linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
+<rect width="${w}" height="${h}" fill="url(#bg2)"/>
+<polygon points="${w},0 ${w},${h} ${Math.round(w * 0.45)},0" fill="${brand}" opacity="0.16"/>
+<rect x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.06)}" width="${Math.round(w * 0.30)}" height="${Math.round(h * 0.11)}" rx="${Math.round(h * 0.055)}" fill="${brand}"/>
+<text x="${Math.round(w * 0.21)}" y="${Math.round(h * 0.135)}" text-anchor="middle" fill="${bk.color2 || '#0b0b0b'}" font-family="Arial, sans-serif" font-size="${Math.round(bs * 0.95)}" font-weight="bold">${esc(logo.slice(0, 18))}</text>
+<text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.62)}" fill="#ffffff" font-family="Arial, sans-serif" font-size="${Math.round(ts * 1.15)}" font-weight="bold">${esc(title)}</text>
+<text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.76)}" fill="${c3}" font-family="Arial, sans-serif" font-size="${bs}">${esc(slogan || [style.label, vibe ? vibe.label : '', fmt.label + ' ' + fmt.ratio].filter(Boolean).join('  ·  '))}</text>
+${cast ? `<text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.90)}" fill="#ffffff" font-family="Arial, sans-serif" font-size="${bs}" opacity="0.85">CAST: ${esc(cast)}</text>` : ''}
+</svg>`;
+  }
+  return `${head}
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
 <radialGradient id="g"><stop offset="0" stop-color="${c3}" stop-opacity="0.85"/><stop offset="1" stop-color="${c3}" stop-opacity="0"/></radialGradient>
 </defs>
 <rect width="${w}" height="${h}" fill="url(#bg)"/>
 <circle cx="${Math.round(w * 0.82)}" cy="${Math.round(h * 0.2)}" r="${Math.round(Math.min(w, h) * 0.45)}" fill="url(#g)"/>
-<rect x="0" y="0" width="${w}" height="${Math.round(h * 0.02)}" fill="${c3}" opacity="0.9"/>
-<rect x="0" y="${h - Math.round(h * 0.02)}" width="${w}" height="${Math.round(h * 0.02)}" fill="${c3}" opacity="0.9"/>
+<rect x="0" y="0" width="${w}" height="${Math.round(h * 0.02)}" fill="${brand}" opacity="0.9"/>
+<rect x="0" y="${h - Math.round(h * 0.02)}" width="${w}" height="${Math.round(h * 0.02)}" fill="${brand}" opacity="0.9"/>
 <text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.42)}" fill="#ffffff" font-family="Arial, sans-serif" font-size="${ts}" font-weight="bold">${esc(title)}</text>
-<text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.52)}" fill="${c3}" font-family="Arial, sans-serif" font-size="${bs}">${esc([style.label, vibe ? vibe.label : '', fmt.label + ' ' + fmt.ratio].filter(Boolean).join('  ·  '))}</text>
+<text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.52)}" fill="${brand}" font-family="Arial, sans-serif" font-size="${bs}">${esc([style.label, vibe ? vibe.label : '', fmt.label + ' ' + fmt.ratio].filter(Boolean).join('  ·  '))}</text>
 ${cast ? `<text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.88)}" fill="#ffffff" font-family="Arial, sans-serif" font-size="${bs}" opacity="0.85">CAST: ${esc(cast)}</text>` : ''}
-<text x="${Math.round(w * 0.94)}" y="${Math.round(h * 0.88)}" text-anchor="end" fill="#d4af37" font-family="Arial, sans-serif" font-size="${bs}" opacity="0.85">${esc((cfg && cfg.branding) || 'AURA 2.0')}</text>
+<text x="${Math.round(w * 0.94)}" y="${Math.round(h * 0.88)}" text-anchor="end" fill="${brand}" font-family="Arial, sans-serif" font-size="${bs}" opacity="0.85">${esc(logo)}</text>
 </svg>`;
 }
 
-module.exports = { generatePics, buildVideo, photoCount, styleOf, makePicSVG, makeThumbSVG, captionParts };
+module.exports = { generatePics, buildVideo, photoCount, styleOf, makePicSVG, makeThumbSVG, makeBrandCardSVG, makeLogoSVG, tryGenImage, tryGenVideo, captionParts };

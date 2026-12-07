@@ -105,11 +105,24 @@ function buildPlan(project, cfg, user, projDir, opts) {
   const clipMeta = [];
   const framesDir = path.join(projDir, 'export', 'frames');
   fs.mkdirSync(framesDir, { recursive: true });
+  const exportDir = path.join(projDir, 'export');
+  fs.mkdirSync(exportDir, { recursive: true });
   const capOf = require('./gen').captionParts;
   scenes.forEach((sc) => {
+    const slow = EFFECT_SLOW[sc.effect] || 1;
+    // Video-KI-Clip der Szene — ersetzt die Foto-Clips, wenn vorhanden
+    const vidPath = sc.vid ? path.join(projDir, 'vids', sc.vid) : '';
+    if (vidPath && fs.existsSync(vidPath)) {
+      clipDur.push((sc.duration || 5) * slow);
+      clipMeta.push({
+        vid: vidPath, svg: '', png: '',
+        trans: sc.transition || 'nahtlos', fx: sc.effect || '',
+        cap: capOf(sc, 1)[0] || '',
+      });
+      return;
+    }
     const pics = (sc.pics || []);
     const n = Math.max(1, pics.length);
-    const slow = EFFECT_SLOW[sc.effect] || 1;
     const per = ((sc.duration || 5) / n) * slow;
     const capParts = capOf(sc, pics.length);
     pics.forEach((p, i) => {
@@ -125,6 +138,18 @@ function buildPlan(project, cfg, user, projDir, opts) {
     });
   });
   if (!clipMeta.length) throw new Error('Keine Fotos vorhanden — zuerst GENERATE PICS ausführen.');
+  // Branding: Intro/Outro-Karten aus dem Brand-Kit (Brand-Render-Option)
+  if (opts && opts.branding) {
+    const genMod = require('./gen');
+    const introSvg = path.join(exportDir, 'brand_intro.svg');
+    fs.writeFileSync(introSvg, genMod.makeBrandCardSVG(cfg, project, 'intro'));
+    clipMeta.unshift({ svg: introSvg, png: path.join(framesDir, 'f_intro.png'), trans: 'fade', fx: '', cap: '' });
+    clipDur.unshift(2.2);
+    const outroSvg = path.join(exportDir, 'brand_outro.svg');
+    fs.writeFileSync(outroSvg, genMod.makeBrandCardSVG(cfg, project, 'outro'));
+    clipMeta.push({ svg: outroSvg, png: path.join(framesDir, 'f_outro.png'), trans: 'fade', fx: '', cap: '' });
+    clipDur.push(2.8);
+  }
 
   const fade = project.fade || {};
   const fin = Number(fade.in) || 0, fout = Number(fade.out) || 0;
@@ -137,8 +162,6 @@ function buildPlan(project, cfg, user, projDir, opts) {
   const total = clipDur.reduce((a, b) => a + b, 0) - overlapSum;
 
   // SRT für Untertitel-Burn (Ausgabe-Zeitachse inkl. xfade-Überlappung)
-  const exportDir = path.join(projDir, 'export');
-  fs.mkdirSync(exportDir, { recursive: true });
   const srtPath = path.join(exportDir, 'captions.srt');
   const outStart = [];
   {
@@ -159,10 +182,11 @@ function buildPlan(project, cfg, user, projDir, opts) {
 
   const burn = !!(opts && opts.burn) || !!((project.schnitt || {}).capBurn);
 
-  // Inputs: Fotos als Loops
+  // Inputs: Fotos als Loops bzw. Video-Clips (Video-KI)
   const args = [];
   clipMeta.forEach((c, i) => {
-    args.push('-loop', '1', '-t', clipDur[i].toFixed(3), '-i', c.png);
+    if (c.vid) args.push('-stream_loop', '-1', '-t', clipDur[i].toFixed(3), '-i', c.vid);
+    else args.push('-loop', '1', '-t', clipDur[i].toFixed(3), '-i', c.png);
   });
   const audioFile = project.audio && project.audio.file ? path.join(projDir, project.audio.file) : '';
   let audioIdx = -1;
@@ -170,15 +194,38 @@ function buildPlan(project, cfg, user, projDir, opts) {
     audioIdx = clipMeta.length;
     args.push('-i', audioFile);
   }
+  // Sounddesign: Musik-Bed (project.music = {file, volume, duck})
+  const musCfg = project.music || {};
+  const musicFile = musCfg.file ? path.join(projDir, musCfg.file) : '';
+  let musicIdx = -1;
+  if (musicFile && fs.existsSync(musicFile)) {
+    musicIdx = clipMeta.length + (audioIdx >= 0 ? 1 : 0);
+    args.push('-i', musicFile);
+  }
+  // Logo-Wasserzeichen (Brand-Render-Option)
+  let logoIdx = -1;
+  let logoMeta = null;
+  if (opts && opts.logo && cfg.brand_kit && cfg.brand_kit.logo) {
+    const genMod = require('./gen');
+    logoMeta = { svg: path.join(exportDir, 'brand_logo.svg'), png: path.join(exportDir, 'brand_logo.png'), w: Math.round(w * 0.22) };
+    fs.writeFileSync(logoMeta.svg, genMod.makeLogoSVG(cfg));
+    logoIdx = clipMeta.length + (audioIdx >= 0 ? 1 : 0) + (musicIdx >= 0 ? 1 : 0);
+    args.push('-i', logoMeta.png);
+  }
 
-  // Filtergraph: Scale+Pad+Ken-Burns+Effekt pro Clip
+  // Filtergraph: Scale+Pad+Ken-Burns+Effekt pro Clip (Video-Clips ohne Zoom)
   const fc = [];
   clipMeta.forEach((c, i) => {
     const d = Math.max(1, Math.round(clipDur[i] * fps));
-    const dir = i % 2 === 0 ? 'min(zoom+0.0008,1.12)' : 'if(eq(on,1),1.12,max(zoom-0.0008,1.0))';
     const fx = EFFECT_FF[c.fx] ? ',' + EFFECT_FF[c.fx] : '';
-    fc.push('[' + i + ':v]scale=' + w + ':' + h + ':force_original_aspect_ratio=decrease,pad=' + w + ':' + h + ':(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,' +
-      "zoompan=z='" + dir + "':d=" + d + ":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=" + w + 'x' + h + ':fps=' + fps + fx + '[v' + i + ']');
+    const base = '[' + i + ':v]scale=' + w + ':' + h + ':force_original_aspect_ratio=decrease,pad=' + w + ':' + h + ':(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p';
+    if (c.vid) {
+      fc.push(base + ',fps=' + fps + fx + ',trim=0:' + clipDur[i].toFixed(3) + ',setpts=PTS-STARTPTS[v' + i + ']');
+    } else {
+      const dir = i % 2 === 0 ? 'min(zoom+0.0008,1.12)' : 'if(eq(on,1),1.12,max(zoom-0.0008,1.0))';
+      fc.push(base + ',' +
+        "zoompan=z='" + dir + "':d=" + d + ":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=" + w + 'x' + h + ':fps=' + fps + fx + '[v' + i + ']');
+    }
   });
 
   // xfade-Kette
@@ -212,14 +259,39 @@ function buildPlan(project, cfg, user, projDir, opts) {
     vOut = '[vsub]';
   }
 
-  // Audio
+  // Logo-Overlay (unten rechts)
+  if (logoIdx >= 0) {
+    fc.push(vOut + '[' + logoIdx + ':v]overlay=x=W-w-40:y=H-h-40:format=auto[vlogo]');
+    vOut = '[vlogo]';
+  }
+
+  // Audio: Sprache + optionaler Musik-Bed mit Ducking + Loudness-Norm
   let aMap = null;
-  if (audioIdx >= 0) {
-    fc.push('[' + audioIdx + ':a]atrim=0:' + total.toFixed(3) + ',afade=t=in:st=0:d=1,afade=t=out:st=' + foSt.toFixed(2) + ':d=' + Math.max(fout, 0.01).toFixed(2) + ',aresample=48000[aout]');
+  const volM = Math.max(0, Math.min(1, Number(musCfg.volume)));
+  const vmM = isNaN(volM) ? 0.25 : volM;
+  const duck = musCfg.duck !== false;
+  const afOut = 'afade=t=out:st=' + foSt.toFixed(2) + ':d=' + Math.max(fout, 0.01).toFixed(2);
+  if (musicIdx >= 0 && audioIdx >= 0) {
+    fc.push('[' + musicIdx + ':a]volume=' + vmM.toFixed(2) + ',atrim=0:' + total.toFixed(3) + ',afade=t=in:st=0:d=1,' + afOut + ',aresample=48000[mus]');
+    if (duck) {
+      fc.push('[' + audioIdx + ':a]atrim=0:' + total.toFixed(3) + ',aresample=48000[vo]');
+      fc.push('[vo]asplit=2[vsc][voc]');
+      fc.push('[mus][vsc]sidechaincompress=threshold=0.02:ratio=10:attack=25:release=400[ducked]');
+      fc.push('[voc][ducked]amix=inputs=2:duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]');
+    } else {
+      fc.push('[' + audioIdx + ':a]atrim=0:' + total.toFixed(3) + ',afade=t=in:st=0:d=1,' + afOut + ',aresample=48000[vo]');
+      fc.push('[vo][mus]amix=inputs=2:duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]');
+    }
+    aMap = '[aout]';
+  } else if (audioIdx >= 0) {
+    fc.push('[' + audioIdx + ':a]atrim=0:' + total.toFixed(3) + ',afade=t=in:st=0:d=1,' + afOut + ',aresample=48000[aout]');
+    aMap = '[aout]';
+  } else if (musicIdx >= 0) {
+    fc.push('[' + musicIdx + ':a]volume=' + vmM.toFixed(2) + ',atrim=0:' + total.toFixed(3) + ',afade=t=in:st=0:d=1,' + afOut + ',loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]');
     aMap = '[aout]';
   }
 
-  const outFile = path.join(exportDir, (project.id || 'video') + '_video.mp4');
+  const outFile = path.join(exportDir, (project.id || 'video') + (opts && opts.outSuffix ? '_' + opts.outSuffix : '_video') + '.mp4');
   args.push('-filter_complex', fc.join(';'),
     '-map', vOut);
   if (aMap) { args.push('-map', aMap, '-c:a', 'aac', '-b:a', '192k'); }
@@ -228,10 +300,10 @@ function buildPlan(project, cfg, user, projDir, opts) {
   const bin = ffmpegBin(cfg);
   const q = (a) => "'" + String(a).replace(/'/g, "'\\''") + "'";
   const conv = resolveConverter(cfg);
-  const convLines = clipMeta.map((c) => [conv.bin].concat(conv.args(c.svg, c.png, w)).map(q).join(' ')).join('\n');
+  const convLines = clipMeta.filter((c) => !c.vid && c.svg).map((c) => [conv.bin].concat(conv.args(c.svg, c.png, w)).map(q).join(' ')).join('\n');
   const script = '#!/usr/bin/env bash\n# CREEDSTREETSTUDIO47 · echter Export: SVG→PNG + ffmpeg (identisch zum Render-Button)\nset -e\n' +
     convLines + '\n' + [bin].concat(args.map(q)).join(' ') + '\n';
-  return { args, bin, script, total, srtPath, outFile, clipCount: clipMeta.length, burn: !!(burn && srtParts.length), clipMeta, w };
+  return { args, bin, script, total, srtPath, outFile, clipCount: clipMeta.length, burn: !!(burn && srtParts.length), clipMeta, logoMeta, w };
 }
 
 function renderVideo(project, cfg, user, projDir, onUpdate, opts) {
@@ -242,7 +314,8 @@ function renderVideo(project, cfg, user, projDir, onUpdate, opts) {
     const conv = resolveConverter(cfg);
     (async () => {
       if (onUpdate) onUpdate(Object.assign({}, job, { phase: 'frames' }));
-      for (const c of plan.clipMeta) await convertOne(conv, c.svg, c.png, plan.w);
+      for (const c of plan.clipMeta) if (!c.vid && c.svg) await convertOne(conv, c.svg, c.png, plan.w);
+      if (plan.logoMeta) await convertOne(conv, plan.logoMeta.svg, plan.logoMeta.png, plan.logoMeta.w);
       if (onUpdate) onUpdate(Object.assign({}, job, { phase: 'encode' }));
       const p = spawn(plan.bin, plan.args, { windowsHide: true });
       let err = '';
@@ -304,4 +377,4 @@ function burnSubs(project, cfg, projDir) {
   });
 }
 
-module.exports = { probeFFmpeg, buildPlan, renderVideo, burnSubs, ffmpegBin };
+module.exports = { probeFFmpeg, buildPlan, renderVideo, burnSubs, ffmpegBin, resolveConverter, convertOne };

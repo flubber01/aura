@@ -422,3 +422,18 @@ details.tool-box summary small { font-family: var(--body); color: var(--dim); fo
 }
 #sceneLabel { z-index: 31; }
 .scene-pics .bvar { opacity: .55; border-style: dashed; }
+
+/* ===== Studio-Tools 2.0: Kommentare · Thumb-A/B · Stock · Sounddesign ===== */
+.scene-comments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.comment-chip { background: rgba(212, 175, 55, 0.12); border: 1px solid var(--gold-dim, rgba(212,175,55,0.35)); color: var(--gold, #d4af37); padding: 3px 10px; border-radius: 999px; font-size: 12px; }
+.thumb-ab { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.thumb-ab figure { margin: 0; flex: 1 1 200px; min-width: 160px; }
+.thumb-ab img { width: 100%; border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,0.12)); }
+.thumb-ab figcaption { text-align: center; font-size: 12px; opacity: 0.75; margin-top: 4px; }
+.stock-box { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.stock-item { margin: 0; width: 150px; cursor: pointer; }
+.stock-item img { width: 100%; height: 90px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line, rgba(255,255,255,0.12)); }
+.stock-item figcaption { font-size: 11px; opacity: 0.75; margin-top: 3px; text-align: center; }
+.stock-item:hover img { border-color: var(--gold, #d4af37); }
+.member-row select { margin-left: auto; background: var(--bg2, #161616); color: inherit; border: 1px solid var(--line, rgba(255,255,255,0.14)); border-radius: 8px; padding: 3px 8px; }
+@media (max-width: 1100px) { .thumb-ab figure { flex-basis: 100%; } .stock-item { width: 120px; } }

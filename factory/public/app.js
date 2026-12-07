@@ -126,6 +126,14 @@ async function loadCfg() {
     $('#epLLM').value = c.providers.llm.endpoint || '';
     $('#epLLMModel').value = c.providers.llm.model || '';
   }
+  if (c.providers.video) {
+    $('#epVideo').value = c.providers.video.endpoint || '';
+    $('#epVideoModel').value = c.providers.video.model || '';
+  }
+  if (c.providers.translate) $('#epTranslate').value = c.providers.translate.endpoint || '';
+  const st = (c.bindings && c.bindings.stock) || {};
+  $('#stockToken').value = st.token || '';
+  $('#stockProvider').value = st.provider || 'pexels';
   const bk = c.brand_kit || {};
   $('#brandColor').value = bk.color || '#d4af37';
   $('#brandColor2').value = bk.color2 || '#0b0b0b';
@@ -145,6 +153,14 @@ async function saveCfg() {
   p.llm = p.llm || {};
   p.llm.endpoint = $('#epLLM').value.trim();
   p.llm.model = $('#epLLMModel').value.trim();
+  p.video = p.video || {};
+  p.video.endpoint = $('#epVideo').value.trim();
+  p.video.model = $('#epVideoModel').value.trim();
+  p.translate = p.translate || {};
+  p.translate.endpoint = $('#epTranslate').value.trim();
+  state.cfg.bindings = Object.assign({}, state.cfg.bindings, {
+    stock: { provider: $('#stockProvider').value, token: $('#stockToken').value.trim() }
+  });
   const brand_kit = {
     color: $('#brandColor').value,
     color2: $('#brandColor2').value,
@@ -157,7 +173,7 @@ async function saveCfg() {
     if (inp) v.endpoint = inp.value.trim();
   });
   try {
-    await api('/cfg', { method: 'PUT', body: { providers: p, posting: state.cfg.posting, brand_kit } });
+    await api('/cfg', { method: 'PUT', body: { providers: p, posting: state.cfg.posting, brand_kit, bindings: state.cfg.bindings } });
     $('#cfgInfo').textContent = 'Endpoints gespeichert ✓';
     $('#cfgInfo').style.color = 'var(--ok)';
   } catch (e) {
@@ -224,6 +240,7 @@ function renderAll() {
   renderLipsync();
   renderProduction();
   renderPlanList();
+  renderMusic();
 }
 
 function renderStyle() {
@@ -353,6 +370,7 @@ function sceneCard(sc, i) {
   </label>
   <div class="scene-pics">${pics}${empty}${sfiles}<button class="ghost" data-scenelink="${sc.id}" title="Datei vom Gerät zu dieser Szene hängen">＋ Datei</button></div>
   ${picsB ? `<div class="mini" style="margin-top:6px">Variante B (Style-Test):</div><div class="scene-pics">${picsB}</div>` : ''}
+  <div class="scene-comments">${((state.project.comments || []).filter((c) => c.scene === sc.id)).map((c) => `<span class="comment-chip" title="${attr(c.by + ' · ' + new Date(c.at).toLocaleString())}">💬 ${attr(c.text)}</span>`).join('')}<button class="ghost mini" data-scenecomment="${sc.id}" title="Kommentar zu dieser Szene (Team-Review)">💬</button></div>
 </div>`;
 }
 function attr(s) {
@@ -401,13 +419,73 @@ function renderInsights() {
     byDay[day] = (byDay[day] || 0) + 1;
   });
   const bestDay = Object.entries(byDay).sort((a, b) => b[1] - a[1])[0];
+  // 📈 Analytics-Empfehlungen (manuell gespeiste Views/Likes)
+  const an = (state.project && state.project.analytics) || [];
+  let anLine = '';
+  if (an.length) {
+    const byPlat = {};
+    const byHour = {};
+    an.forEach((e) => {
+      byPlat[e.platform] = byPlat[e.platform] || { v: 0, n: 0 };
+      byPlat[e.platform].v += e.views || 0;
+      byPlat[e.platform].n++;
+      const d = new Date(e.at);
+      if (!isNaN(d.getTime())) {
+        const day = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()];
+        byHour[day] = byHour[day] || { v: 0, n: 0 };
+        byHour[day].v += e.views || 0;
+        byHour[day].n++;
+      }
+    });
+    const bestPlat = Object.entries(byPlat).sort((a, b) => (b[1].v / b[1].n) - (a[1].v / a[1].n))[0];
+    const bestA = Object.entries(byHour).sort((a, b) => (b[1].v / b[1].n) - (a[1].v / a[1].n))[0];
+    anLine = '📈 Analytics (' + an.length + ' Posts): beste Plattform ' + (bestPlat ? bestPlat[0] + ' (~' + Math.round(bestPlat[1].v / bestPlat[1].n) + ' Views)' : '—') + (bestA ? ' · bester Tag ' + bestA[0] + ' (~' + Math.round(bestA[1].v / bestA[1].n) + ' Views)' : '');
+  }
   box.innerHTML = [
     '📁 ' + projs.length + ' Projekte · ' + done + ' mit fertigem Video · ' + pics + ' Szenen gesamt',
     '📅 Planung: ' + items.length + ' Postings · ' + sent + ' gesendet · ' + due + ' fällig · ' + failed + ' fehlgeschlagen',
     bestDay ? '⭐ Dein stärkster Posting-Tag: ' + bestDay[0] + ' (' + bestDay[1] + ' Postings)' : '⭐ Noch keine Posting-Muster — Plane ein paar Termine, dann erscheinen Empfehlungen.',
+    anLine || '📈 Noch keine Analytics — Views/Likes unten eintragen, dann werden Zeiten & Plattformen empfohlen.',
     (state.cfg.providers && state.cfg.providers.image && state.cfg.providers.image.endpoint) ? '🖼 Bild-KI: aktiv (echte Fotos)' : '🖼 Bild-KI: Placeholder — unter ⚙️ Provider binden für echte Fotos',
+    (state.cfg.providers && state.cfg.providers.video && state.cfg.providers.video.endpoint) ? '🎬 Video-KI: aktiv (echte Bewegungs-Clips)' : '🎬 Video-KI: Foto-Clips mit Ken-Burns — unter ⚙️ Provider binden',
   ].map((l) => '<div>' + l + '</div>').join('');
 }
+function renderMusic() {
+  const m = (state.project && state.project.music) || {};
+  if ($('#musicInfo')) $('#musicInfo').textContent = m.file ? '🎵 Aktiv: ' + m.file + ' · Lautstärke ' + Math.round((m.volume != null ? m.volume : 0.25) * 100) + '%' + (m.duck !== false ? ' · Ducking an' : '') : 'Keine Musik gesetzt — läuft beim Rendern unter die Stimme.';
+  if ($('#musicVol')) $('#musicVol').value = m.volume != null ? m.volume : 0.25;
+  if ($('#musicDuck')) $('#musicDuck').checked = m.duck !== false;
+}
+// 🔁 n8n Flow-Vorlagen (Export-JSON zum Import in n8n)
+const FLOWS = {
+  autopush: {
+    name: 'AURA · AutoPush → Plattformen',
+    nodes: [
+      { parameters: { path: 'aura-autopush', responseMode: 'onReceived' }, name: 'Webhook (AURA AutoPush)', type: 'n8n-nodes-base.webhook', typeVersion: 1, position: [0, 0] },
+      { parameters: { content: '## AURA AutoPush\\nPost-Daten von der Content Creation Factory weiterleiten (YouTube/TikTok/Instagram via deiner Nodes).', height: 200, width: 360 }, name: 'Hinweis', type: 'n8n-nodes-base.stickyNote', typeVersion: 1, position: [-220, -120] },
+      { parameters: { respondWith: 'json', responseBody: '{\"ok\":true}' }, name: 'OK an AURA', type: 'n8n-nodes-base.respondToWebhook', typeVersion: 1, position: [240, 0] }
+    ],
+    connections: { 'Webhook (AURA AutoPush)': { main: [[{ node: 'OK an AURA', type: 'main', index: 0 }]] } }
+  },
+  scrape: {
+    name: 'AURA · Quellen-Scraper-Bridge',
+    nodes: [
+      { parameters: { path: 'aura-sources', responseMode: 'lastNode' }, name: 'Webhook (/sources/fetch Bridge)', type: 'n8n-nodes-base.webhook', typeVersion: 1, position: [0, 0] },
+      { parameters: { content: '## Scraper-Bridge\\nAntwortet {\\\"items\\\":[{\\\"title\\\",\\\"url\\\",\\\"note\\\"}]} an AURA (⚙️ → Bindings → scraper).', height: 200, width: 360 }, name: 'Hinweis', type: 'n8n-nodes-base.stickyNote', typeVersion: 1, position: [-220, -120] },
+      { parameters: { jsCode: 'return [{ json: { items: [] } }];' }, name: 'Sammeln', type: 'n8n-nodes-base.code', typeVersion: 2, position: [240, 0] }
+    ],
+    connections: { 'Webhook (/sources/fetch Bridge)': { main: [[{ node: 'Sammeln', type: 'main', index: 0 }]] } }
+  },
+  cloud: {
+    name: 'AURA · Cloud-Export-Bridge (Dropbox/Drive)',
+    nodes: [
+      { parameters: { path: 'aura-cloud', responseMode: 'lastNode' }, name: 'Webhook (/cloud-export Bridge)', type: 'n8n-nodes-base.webhook', typeVersion: 1, position: [0, 0] },
+      { parameters: { content: '## Cloud-Export\\nEmpfängt {filename, data(base64)} und legt es in Dropbox/Drive ab (⚙️ → Bindings → cloud_export).', height: 200, width: 360 }, name: 'Hinweis', type: 'n8n-nodes-base.stickyNote', typeVersion: 1, position: [-220, -120] },
+      { parameters: { respondWith: 'json', responseBody: '{\"ok\":true}' }, name: 'OK an AURA', type: 'n8n-nodes-base.respondToWebhook', typeVersion: 1, position: [240, 0] }
+    ],
+    connections: { 'Webhook (/cloud-export Bridge)': { main: [[{ node: 'OK an AURA', type: 'main', index: 0 }]] } }
+  }
+};
 function updateTotals() {
   const scenes = state.project.scenes || [];
   const total = scenes.reduce((a, s) => a + (parseInt(s.duration, 10) || 0), 0);
@@ -1404,7 +1482,7 @@ function bindSceneEvents() {
 async function uploadFile(file, kind) {
   try {
     $('#prodStatus').textContent = 'Upload: ' + file.name + ' …';
-    await api(`/projects/${state.project.id}/upload?kind=${kind}`, {
+    const r = await api(`/projects/${state.project.id}/upload?kind=${kind}`, {
       method: 'POST',
       body: file,
       headers: { 'X-File-Name': encodeURIComponent(file.name) }
@@ -1414,9 +1492,11 @@ async function uploadFile(file, kind) {
     renderLipsync();
     $('#prodStatus').textContent = 'Upload fertig ✓';
     $('#prodStatus').style.color = 'var(--ok)';
+    return r;
   } catch (e) {
     $('#prodStatus').textContent = 'Upload-Fehler: ' + e.message;
     $('#prodStatus').style.color = 'var(--err)';
+    throw e;
   }
 }
 function bindUploads() {
@@ -1473,7 +1553,7 @@ async function genPics() {
   $('#prodStatus').textContent = 'Text→Bild: Fotos werden entwickelt — 2 pro Szene, ab 15 s 3 …';
   $('#prodStatus').style.color = 'var(--dim)';
   try {
-    const r = await api(`/projects/${state.project.id}/generate-pics`, { method: 'POST' });
+    const r = await api(`/projects/${state.project.id}/generate-pics${($('#vidMode') && $('#vidMode').checked) ? '?video=1' : ''}`, { method: 'POST' });
     state.project = r.project;
     renderScenes();
     touch(true);
@@ -1782,7 +1862,15 @@ async function renderTeamPanel() {
       box.innerHTML = `<b>${attr(t.team.name)}</b> · Team-Code: <code>${attr(t.team.invite)}</code> <button class="ghost" id="btnCopyInvite">Kopieren</button>`;
       $('#teamSetup').style.display = 'none';
       $('#teamJoinRow').style.display = 'none';
-      $('#teamMembers').innerHTML = (t.members || []).map((m) => `<div class="member-row"><b>${attr(m.user)}</b><span class="mini">${m.role === 'owner' ? '👑 Admin' : 'Mitglied'} · ${m.projects} Projekte</span></div>`).join('');
+      const isOwner = t.team.owner === state.user;
+      const roleLabel = { owner: '👑 Inhaber', admin: '⭐ Admin', editor: '✏️ Editor', viewer: '👁 Betrachter' };
+      $('#teamMembers').innerHTML = (t.members || []).map((m) => `<div class="member-row"><b>${attr(m.user)}</b><span class="mini">${roleLabel[m.role] || 'Mitglied'} · ${m.projects} Projekte</span>${isOwner && m.role !== 'owner' ? `<select data-roleuser="${attr(m.user)}"><option value="admin"${m.role === 'admin' ? ' selected' : ''}>Admin</option><option value="editor"${m.role === 'editor' ? ' selected' : ''}>Editor</option><option value="viewer"${m.role === 'viewer' ? ' selected' : ''}>Betrachter</option></select>` : ''}</div>`).join('');
+      $('#teamMembers').querySelectorAll('[data-roleuser]').forEach((sel) => sel.addEventListener('change', async () => {
+        try {
+          await api('/team/role', { method: 'POST', body: { user: sel.dataset.roleuser, role: sel.value } });
+          renderTeamPanel();
+        } catch (e) { alert(e.message); }
+      }));
       const ci = $('#btnCopyInvite');
       if (ci) ci.addEventListener('click', () => { try { navigator.clipboard.writeText(t.team.invite); ci.textContent = 'Kopiert ✓'; } catch (e) { /* egal */ } });
     } else {
@@ -2274,6 +2362,220 @@ function bind() {
     const card = document.querySelector('[data-scene="' + id + '"]');
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
+  // ---- Studio-Tools 2.0: Atom · Dub · Thumb · Brand · Stock · Serie · Analytics · Backup · Musik · Kommentare ----
+  $('#btnAtomize').addEventListener('click', async () => {
+    const box = $('#atomBox');
+    box.style.color = '';
+    box.textContent = 'Erzeuge Content-Assets …';
+    try {
+      const r = await api(`/projects/${state.project.id}/atomize`, { method: 'POST' });
+      const a = r.atom || {};
+      box.style.color = 'var(--ok)';
+      box.innerHTML =
+        '<div><b>Titel:</b> ' + (a.titles || []).map(attr).join(' · ') + '</div>' +
+        '<div><b>Description:</b> ' + attr(a.description || '') + '</div>' +
+        '<div><b>Hashtags:</b> ' + attr((a.hashtags || []).join(' ')) + '</div>' +
+        '<div><b>Blog:</b> ' + attr(String(a.blog || '').slice(0, 220)) + '…</div>' +
+        '<div><b>Thread:</b> ' + (a.thread || []).map(attr).join(' | ') + '</div>' +
+        '<div><b>Newsletter:</b> ' + attr(String(a.newsletter || '').slice(0, 180)) + '…</div>' +
+        '<button class="ghost" id="btnAtomCopy">📋 Alles kopieren</button> <span class="mini">' + (r.source === 'llm' ? '(KI-Endpoint)' : '(Offline-Vorlage)') + '</span>';
+      const cp = $('#btnAtomCopy');
+      if (cp) cp.addEventListener('click', () => {
+        const txt = JSON.stringify(a, null, 2);
+        navigator.clipboard && navigator.clipboard.writeText(txt);
+        cp.textContent = 'kopiert ✓';
+      });
+    } catch (e) {
+      box.style.color = 'var(--err)';
+      box.textContent = e.message;
+    }
+  });
+  $('#btnDub').addEventListener('click', async () => {
+    const info = $('#dubInfo');
+    info.style.color = '';
+    info.textContent = 'Übersetze & spreche ein …';
+    try {
+      const r = await api(`/projects/${state.project.id}/dub`, { method: 'POST', body: { lang: $('#dubLang').value } });
+      info.style.color = 'var(--ok)';
+      info.innerHTML = 'Dub fertig ✓ → <a class="link" href="' + fileUrl(r.file) + '" target="_blank">' + attr(r.file) + '</a> — mit „als Tonspur übernehmen" aktivieren.';
+    } catch (e) {
+      info.style.color = 'var(--err)';
+      info.textContent = e.message;
+    }
+  });
+  $('#btnDubUse').addEventListener('click', () => {
+    const lang = $('#dubLang').value;
+    const f = 'export/voice_' + lang + '.mp3';
+    if (!confirm('Dub (' + lang + ') als Haupt-Tonspur für dieses Projekt übernehmen?')) return;
+    state.project.audio = state.project.audio || {};
+    state.project.audio.file = f;
+    touch(true);
+    $('#dubInfo').style.color = 'var(--ok)';
+    $('#dubInfo').textContent = '✓ ' + f + ' ist jetzt die Tonspur — beim nächsten Render enthalten.';
+  });
+  $('#btnThumbAB').addEventListener('click', async () => {
+    const box = $('#thumbABBox');
+    box.hidden = false;
+    box.innerHTML = 'erzeuge 3 Varianten …';
+    try {
+      const r = await api(`/projects/${state.project.id}/thumb-ab`, { method: 'POST' });
+      box.innerHTML = (r.files || []).map((f, i) =>
+        '<figure><img src="' + fileUrl(f) + '" alt="Thumb ' + 'ABC'[i] + '"><figcaption>Variante ' + 'ABC'[i] + '</figcaption></figure>').join('');
+    } catch (e) {
+      box.innerHTML = '<span class="mini" style="color:var(--err)">' + attr(e.message) + '</span>';
+    }
+  });
+  $('#btnBrandRender').addEventListener('click', async () => {
+    const info = $('#brandInfo');
+    info.style.color = '';
+    info.textContent = '🎬 Brand-Video wird gerendert (Intro/Outro + Logo) … das dauert so lange wie der normale Render.';
+    try {
+      const r = await api(`/projects/${state.project.id}/brand-render`, { method: 'POST' });
+      info.style.color = 'var(--ok)';
+      info.innerHTML = '🎬 Brand-Video fertig ✓ → <a class="link" href="' + fileUrl(r.file) + '" target="_blank">' + attr(r.file) + '</a>';
+    } catch (e) {
+      info.style.color = 'var(--err)';
+      info.textContent = e.message;
+    }
+  });
+  $('#btnStockSearch').addEventListener('click', async () => {
+    const box = $('#stockBox');
+    box.innerHTML = 'suche …';
+    try {
+      const r = await api(`/projects/${state.project.id}/stock-search`, { method: 'POST', body: { query: $('#stockQuery').value } });
+      box.innerHTML = (r.items || []).map((it) =>
+        '<figure class="stock-item" data-stockurl="' + attr(it.url) + '"><img src="' + attr(it.poster) + '" alt=""><figcaption>▶ übernehmen (' + (it.duration || '?') + 's)</figcaption></figure>').join('') || 'nichts gefunden';
+    } catch (e) {
+      box.innerHTML = '<span class="mini" style="color:var(--err)">' + attr(e.message) + '</span>';
+    }
+  });
+  $('#stockBox').addEventListener('click', async (e) => {
+    const fig = e.target.closest('[data-stockurl]');
+    if (!fig) return;
+    fig.style.opacity = 0.4;
+    try {
+      await api(`/projects/${state.project.id}/stock-add`, { method: 'POST', body: { url: fig.dataset.stockurl, name: 'broll_' + Date.now() + '.mp4' } });
+      fig.querySelector('figcaption').textContent = '✓ als Referenz übernommen';
+      fig.style.opacity = 1;
+    } catch (err) {
+      fig.style.opacity = 1;
+      fig.querySelector('figcaption').textContent = '✗ ' + err.message.slice(0, 60);
+    }
+  });
+  $('#btnBackup').addEventListener('click', () => {
+    window.open(`${API}/projects/${state.project.id}/export.zip?token=${encodeURIComponent(state.token)}`, '_blank');
+    $('#importInfo').textContent = '💾 Backup wird heruntergeladen (export.zip = vollständiges Projekt-Backup).';
+  });
+  $('#btnImport').addEventListener('click', () => $('#importFile').click());
+  $('#importFile').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const info = $('#importInfo');
+    info.style.color = '';
+    info.textContent = 'Importiere Backup …';
+    try {
+      const headers = { 'Content-Type': 'application/zip' };
+      if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+      const r = await fetch(API + '/projects/import', { method: 'POST', headers, body: f });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      info.style.color = 'var(--ok)';
+      info.textContent = '📦 Projekt importiert ✓: ' + j.name + ' — im Projekte-Dashboard öffnen.';
+      loadProjects();
+    } catch (err) {
+      info.style.color = 'var(--err)';
+      info.textContent = err.message;
+    }
+    e.target.value = '';
+  });
+  $('#btnAnalytics').addEventListener('click', async () => {
+    try {
+      await api(`/projects/${state.project.id}/analytics`, {
+        method: 'POST',
+        body: { entries: [{ platform: $('#anPlat').value, at: $('#anDate').value || new Date().toISOString().slice(0, 10), views: Number($('#anViews').value) || 0, likes: Number($('#anLikes').value) || 0 }] }
+      });
+      renderInsights();
+      $('#anViews').value = ''; $('#anLikes').value = '';
+    } catch (e) {
+      alert(e.message);
+    }
+  });
+  $('#btnSeriesPlan').addEventListener('click', async () => {
+    const info = $('#seriesInfo');
+    try {
+      const r = await api(`/projects/${state.project.id}/series-plan`, {
+        method: 'POST',
+        body: {
+          start: $('#seriesStart').value,
+          count: Number($('#seriesCount').value),
+          everyDays: Number($('#seriesEvery').value),
+          platform: ($('#planPlatform') && $('#planPlatform').value) || 'instagram',
+          note: ($('#planNote') && $('#planNote').value) || state.project.name,
+        }
+      });
+      info.style.color = 'var(--ok)';
+      info.textContent = '📅 ' + r.added + ' Termine eingeplant ✓ — im Kalender sichtbar.';
+      renderPlanList();
+      renderCalendar();
+    } catch (e) {
+      info.style.color = 'var(--err)';
+      info.textContent = e.message;
+    }
+  });
+  document.addEventListener('click', (e) => {
+    const f = e.target.closest('[data-flow]');
+    if (!f) return;
+    const tpl = FLOWS[f.dataset.flow];
+    if (!tpl) return;
+    const blob = new Blob([JSON.stringify(tpl, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'aura-flow-' + f.dataset.flow + '.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  // Sounddesign
+  $('#btnMusicUpload').addEventListener('click', () => $('#musicFileInput').click());
+  $('#musicFileInput').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    try {
+      const r = await uploadFile(f, 'ref');
+      state.project.music = Object.assign({}, state.project.music, { file: r.entry.file });
+      touch(true);
+      renderMusic();
+    } catch (err) {
+      $('#musicInfo').style.color = 'var(--err)';
+      $('#musicInfo').textContent = err.message;
+    }
+    e.target.value = '';
+  });
+  $('#musicVol').addEventListener('input', () => {
+    state.project.music = Object.assign({}, state.project.music, { file: (state.project.music || {}).file || '', volume: Number($('#musicVol').value) });
+    touch(true);
+    renderMusic();
+  });
+  $('#musicDuck').addEventListener('change', () => {
+    state.project.music = Object.assign({}, state.project.music, { file: (state.project.music || {}).file || '', duck: $('#musicDuck').checked });
+    touch(true);
+    renderMusic();
+  });
+  $('#btnMusicClear').addEventListener('click', () => {
+    delete state.project.music;
+    touch(true);
+    renderMusic();
+  });
+  // Szenen-Kommentare (Team-Review)
+  $('#sceneList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-scenecomment]');
+    if (!b) return;
+    const t = prompt('Kommentar zu dieser Szene:');
+    if (!t) return;
+    (state.project.comments = state.project.comments || []).push({ id: 'c' + Date.now(), scene: b.dataset.scenecomment, text: t.slice(0, 200), by: state.user || 'ich', at: Date.now() });
+    touch(true);
+    renderScenes();
+  });
+  renderMusic();
   renderInsights();
   // Media Board
   $('#btnMediaBoard').addEventListener('click', () => openMediaBoard());

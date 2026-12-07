@@ -1122,6 +1122,10 @@
     "whisper_api": {
       "endpoint": "",
       "token": ""
+    },
+    "stock": {
+      "provider": "pixabay",
+      "token": "TESTKEY"
     }
   },
   "providers": {
@@ -1132,12 +1136,6 @@
       "model": "Lightricks/LTX-Video",
       "hf_token_env": "HF_TOKEN",
       "token": ""
-    },
-    "video": {
-      "type": "preview",
-      "label": "Video-Export (Bild→Video)",
-      "endpoint": "",
-      "ffmpeg": true
     },
     "whisper": {
       "label": "Whisper / whisperflow (Audio-Analyse + Transkript)",
@@ -1158,6 +1156,19 @@
     },
     "llm": {
       "label": "KI-Text / LLM (Drehbuch, Übersetzung)",
+      "endpoint": "",
+      "model": "",
+      "token": ""
+    },
+    "video": {
+      "type": "preview",
+      "label": "v",
+      "endpoint": "",
+      "model": "LTX",
+      "token": "",
+      "ffmpeg": true
+    },
+    "translate": {
       "endpoint": "",
       "model": "",
       "token": ""

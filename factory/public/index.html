@@ -299,6 +299,7 @@
         <button id="btnGenVideo" class="action alt">🎬 &nbsp;GENERATE LONG VIDEO<span class="help" data-tip="Schritt 2: Alle 1–15-s-Clips werden nahtlos verkettet — mit Übergängen, Effekten und perfektem Fade-Out. Ohne Nachbessern.">?</span></button>
         <button id="btnContentAnalyze" class="ghost">🔍 Content-Analyse<span class="help" data-tip="Bewertung 1–10 Sterne: wie gut der Output wird — plus Liste, was noch fehlt. Läuft auch automatisch vor der Generierung.">?</span></button>
       </div>
+      <div class="row"><label class="mini"><input type="checkbox" id="vidMode"> 🎬 Video-KI-Szenen — jede Szene zusätzlich als Bewegungs-Clip (img2vid)<span class="help" data-tip="Benötigt einen Video-Provider (⚙️ → Provider → Video-KI). Ohne Provider oder bei Fehlschlag bleibt die Szene ein Foto-Clip — nie Abbruch.">?</span></label></div>
       <div id="prodStatus" class="mini"></div>
       <div class="row">
         <button id="btnDownloadZip" class="primary">⬇ Download-Paket (.zip)<span class="help" data-tip="Komplettes Paket zum Download: Bilder, MP4, Manifest, Storyboard, render.sh.">?</span></button>
@@ -323,6 +324,15 @@
       <div class="row">
         <button id="btnVoiceQueue" class="ghost">🎙 Voice-Over-Queue (Text → Stimme)<span class="help" data-tip="Schickt alle Sprechtexte an deinen TTS-Endpoint → echte Stimme. Ohne Endpoint: Queue als Datei.">?</span></button>
       </div>
+      <div class="mini" style="margin:8px 0 4px"><b>🎵 Sounddesign</b> — Musik-Bed unter der Stimme, automatisch abgeduckt</div>
+      <div class="row">
+        <button id="btnMusicUpload" class="ghost">🎵 Musik hochladen<span class="help" data-tip="Musikdatei (MP3/WAV) als Tonspur: wird beim Rendern unter die Stimme gelegt — mit Ducking (Stimme bleibt klar) und Lautheits-Ausgleich (Loudness-Norm).">?</span></button>
+        <label class="mini">Lautstärke <input type="range" id="musicVol" min="0" max="1" step="0.05" value="0.25"></label>
+        <label class="mini"><input type="checkbox" id="musicDuck" checked> Sprache freihalten (Ducking)</label>
+        <button id="btnMusicClear" class="ghost">entfernen</button>
+      </div>
+      <div id="musicInfo" class="mini"></div>
+      <input type="file" id="musicFileInput" accept="audio/*" hidden>
       <div class="mini" style="margin:8px 0 4px"><b>A/B-Style-Test</b> — gleiche Szenen im zweiten Style vergleichen</div>
       <div class="row">
         <select id="styleBSel" style="width:180px"></select>
@@ -338,6 +348,20 @@
         <button id="btnPlanSend" class="ghost">Plan senden<span class="help" data-tip="Sendet den Post-Plan an deinen Posting-Endpoint (z. B. n8n-Webhook).">?</span></button>
       </div>
       <div id="planList" class="mini"></div>
+      <div class="mini" style="margin:8px 0 4px"><b>📅 Serie planen</b> — wiederkehrende Postings (z. B. 1× täglich 17 Uhr)</div>
+      <div class="row">
+        <span class="mini">Start</span><input type="datetime-local" id="seriesStart" style="width:190px">
+        <span class="mini">Anzahl</span><input type="number" id="seriesCount" value="7" min="1" max="60" style="width:60px">
+        <span class="mini">alle</span><input type="number" id="seriesEvery" value="1" min="1" max="30" style="width:55px"><span class="mini">Tag(e)</span>
+        <button id="btnSeriesPlan" class="ghost">📅 Serie einplanen<span class="help" data-tip="Legt mehrere Termine auf einmal im Post-Planer an — gleiche Plattform (oben gewählt), gleiche Notiz, im gewählten Rhythmus.">?</span></button>
+      </div>
+      <div id="seriesInfo" class="mini"></div>
+      <div class="mini" style="margin:8px 0 4px"><b>🔁 n8n Flow-Vorlagen</b> — fertige Automationen als JSON herunterladen &amp; in n8n importieren</div>
+      <div class="row">
+        <button class="ghost" data-flow="autopush">AutoPush-Flow<span class="help" data-tip="n8n-Workflow: empfängt AURA-AutoPush und leitet Posts auf deine Plattformen weiter.">?</span></button>
+        <button class="ghost" data-flow="scrape">Quellen-Scraper-Flow<span class="help" data-tip="n8n-Workflow: befüllt die Content-Quellen automatisch (Scraper-Bridge für /sources/fetch).">?</span></button>
+        <button class="ghost" data-flow="cloud">Cloud-Backup-Flow<span class="help" data-tip="n8n-Workflow: nimmt MP4-Uploads entgegen und legt sie in Dropbox/Drive (Cloud-Export-Bridge).">?</span></button>
+      </div>
       <div class="mini" style="margin:10px 0 4px"><b>📅 Kalender</b> — geplante Postings im Monatsüberblick</div>
       <div id="calHead" class="row" style="margin:0 0 6px">
         <button id="calPrev" class="ghost">◀</button>
@@ -431,8 +455,60 @@
         </div>
 
         <div class="tool-row">
+          <b>🧩 Content-Atomisierung</b> — ein Projekt → 6 Assets (Titel, Description, Hashtags, Blog, Thread, Newsletter)
+          <div class="row"><button id="btnAtomize" class="ghost">🧩 Assets erzeugen<span class="help" data-tip="Erzeugt aus Projekt + Drehbuch alle Text-Assets für Social Media. Mit LLM-Endpoint smart, ohne Endpoint als starke Offline-Vorlage.">?</span></button></div>
+          <div id="atomBox" class="mini"></div>
+        </div>
+
+        <div class="tool-row">
+          <b>🌍 Video-Dub</b> — Sprachfassung per Voice-Endpoint einsprechen
+          <div class="row">
+            <select id="dubLang"><option>en</option><option>fr</option><option>es</option><option>tr</option><option>ar</option><option>it</option></select>
+            <button id="btnDub" class="ghost">Dub einsprechen<span class="help" data-tip="Übersetzt die Szenen-Texte und lässt deinen TTS-Endpoint die Sprachfassung sprechen. Benötigt Voice-Endpoint (⚙️).">?</span></button>
+            <button id="btnDubUse" class="ghost">als Tonspur übernehmen</button>
+          </div>
+          <div id="dubInfo" class="mini"></div>
+        </div>
+
+        <div class="tool-row">
+          <b>🖼 Thumbnail A/B</b> &amp; <b>🎬 Brand-Render</b> — Varianten &amp; Premium-Video mit Intro/Outro/Logo
+          <div class="row">
+            <button id="btnThumbAB" class="ghost">3 Thumbnail-Varianten<span class="help" data-tip="Drei unterschiedliche Thumbnail-Layouts in den Brand-Kit-Farben — A/B/C vergleichen und das beste nehmen.">?</span></button>
+            <button id="btnBrandRender" class="ghost">🎬 Brand-Video rendern<span class="help" data-tip="Rendert das Video mit Intro- und Outro-Karte sowie Logo-Wasserzeichen aus dem Brand-Kit (⚙️) — als separate Premium-MP4.">?</span></button>
+          </div>
+          <div id="thumbABBox" class="thumb-ab" hidden></div>
+          <div id="brandInfo" class="mini"></div>
+        </div>
+
+        <div class="tool-row">
+          <b>🎞 Stock-B-Roll</b> — B-Roll aus Pexels/Pixabay (Key in ⚙️ → Provider)
+          <div class="row">
+            <input id="stockQuery" placeholder="Suche: city night, nature, studio …" style="flex:1">
+            <button id="btnStockSearch" class="ghost">Suchen<span class="help" data-tip="Sucht kostenlose Stock-Videos als B-Roll/Ergänzung. Ein Klick auf ein Ergebnis legt es als Referenz ins Projekt.">?</span></button>
+          </div>
+          <div id="stockBox" class="stock-box"></div>
+        </div>
+
+        <div class="tool-row">
+          <b>💾 Projekt-Backup / Import</b> — komplettes Projekt als .zip sichern &amp; portieren
+          <div class="row">
+            <button id="btnBackup" class="ghost">💾 Backup (.zip)<span class="help" data-tip="Lädt das komplette Projekt (Konfiguration, Bilder, Audio, Exporte) als ZIP herunter — auf einem anderen Gerät wieder importierbar.">?</span></button>
+            <button id="btnImport" class="ghost">📦 Backup importieren</button>
+            <input type="file" id="importFile" accept=".zip,application/zip" hidden>
+          </div>
+          <div id="importInfo" class="mini"></div>
+        </div>
+
+        <div class="tool-row">
           <b>📊 Insights</b> — Auswertung deiner Planung + Aktivität
           <div id="insightsBox" class="mini"></div>
+          <div class="row" style="margin-top:6px">
+            <select id="anPlat"><option>instagram</option><option>tiktok</option><option>youtube</option><option>x</option><option>facebook</option></select>
+            <input type="date" id="anDate" style="width:150px">
+            <input type="number" id="anViews" placeholder="Views" style="width:90px">
+            <input type="number" id="anLikes" placeholder="Likes" style="width:80px">
+            <button id="btnAnalytics" class="ghost">📈 speichern<span class="help" data-tip="Views/Likes deiner Posts hier eintragen (manuell, regelkonform) — die Insights lernen daraus und empfehlen bessere Zeiten.">?</span></button>
+          </div>
         </div>
       </details>
 
@@ -463,6 +539,11 @@
       <label>HF-Modell / ZeroGPU <input id="epHF" placeholder="https://…"></label>
       <label>KI-Text / LLM (Drehbuch, Übersetzung)<span class="help" data-tip="OpenAI-kompatibler Chat-/Completion-Endpoint — für KI-Drehbuch und Untertitel-Übersetzung. Ohne Endpoint nutzt das Studio den Offline-Generator.">?</span> <input id="epLLM" placeholder="https://…"></label>
       <label>LLM-Modell <input id="epLLMModel" placeholder="z. B. gpt-4o-mini / llama-3"></label>
+      <label>🎬 Video-KI / img2vid<span class="help" data-tip="Bild→Video-Provider (z. B. HF ZeroGPU: LTX-Video/Wan, Replicate-Proxy). Szenen erhalten echte Bewegung statt Foto-Zoom. Ohne Endpoint bleibt alles wie es ist.">?</span> <input id="epVideo" placeholder="https://…"></label>
+      <label>Video-Modell <input id="epVideoModel" placeholder="z. B. Lightricks/LTX-Video"></label>
+      <label>🌍 Übersetzungs-KI<span class="help" data-tip="Dedizierter Übersetzungs-Endpoint (optional — sonst greift das LLM). Für SRT-Übersetzung und Video-Dub.">?</span> <input id="epTranslate" placeholder="optional — sonst LLM"></label>
+      <label>🎞 Stock-B-Roll-Key (Pexels/Pixabay)<span class="help" data-tip="API-Key für die Stock-Medien-Suche (kostenlos bei Pexels oder Pixabay). Anbieter rechts wählen.">?</span> <input id="stockToken" type="password" placeholder="API-Key"></label>
+      <label>Stock-Anbieter <select id="stockProvider"><option value="pexels">Pexels</option><option value="pixabay">Pixabay</option></select></label>
     </div>
 
     <div class="panel">

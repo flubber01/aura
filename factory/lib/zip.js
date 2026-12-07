@@ -88,4 +88,41 @@ function zip(entries) {
   return Buffer.concat([...locals, centralBuf, eocd]);
 }
 
-module.exports = { zip, crc32 };
+// unzip: ZIP Buffer → [{name, data}] — stored (0) + deflate (8), Zero-Dep via zlib
+function unzip(buf) {
+  const zlib = require('zlib');
+  // End of Central Directory suchen
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65558); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('Keine gültige ZIP-Datei (Ende-Signatur fehlt)');
+  const count = buf.readUInt16LE(eocd + 10);
+  let off = buf.readUInt32LE(eocd + 16);
+  const out = [];
+  for (let n = 0; n < count; n++) {
+    if (buf.readUInt32LE(off) !== 0x02014b50) break;
+    const method = buf.readUInt16LE(off + 10);
+    const compSize = buf.readUInt32LE(off + 20);
+    const nameLen = buf.readUInt16LE(off + 28);
+    const extraLen = buf.readUInt16LE(off + 30);
+    const commentLen = buf.readUInt16LE(off + 32);
+    const localOff = buf.readUInt32LE(off + 42);
+    const name = buf.toString('utf8', off + 46, off + 46 + nameLen);
+    // Local Header auslesen → Daten-Offset
+    if (buf.readUInt32LE(localOff) !== 0x04034b50) throw new Error('ZIP defekt: ' + name);
+    const lNameLen = buf.readUInt16LE(localOff + 26);
+    const lExtraLen = buf.readUInt16LE(localOff + 28);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const raw = buf.slice(dataStart, dataStart + compSize);
+    let data;
+    if (method === 0) data = raw;
+    else if (method === 8) data = zlib.inflateRawSync(raw);
+    else throw new Error('ZIP-Kompression ' + method + ' nicht unterstützt');
+    if (!name.endsWith('/')) out.push({ name, data });
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return out;
+}
+
+module.exports = { zip, unzip, crc32 };

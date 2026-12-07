@@ -293,7 +293,7 @@ class Store {
     const t = this._loadTeams();
     const id = 'tm' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex');
     const invite = crypto.randomBytes(4).toString('hex').toUpperCase();
-    t.teams[id] = { id, name: String(name || (owner + 's Team')).slice(0, 40), invite, owner, members: [owner], created: Date.now() };
+    t.teams[id] = { id, name: String(name || (owner + 's Team')).slice(0, 40), invite, owner, members: [owner], roles: {}, created: Date.now() };
     this._saveTeams(t);
     this.setUserMeta(owner, { teamId: id });
     return t.teams[id];
@@ -312,6 +312,20 @@ class Store {
     const u = this._users[user];
     if (!u || !u.teamId) return null;
     return this._loadTeams().teams[u.teamId] || null;
+  }
+  setTeamRole(actor, user, role) {
+    const t = this._loadTeams();
+    const team = this.teamOf(actor);
+    if (!team) return { error: 'Kein Team' };
+    if (team.owner !== actor) return { error: 'Nur der Team-Inhaber darf Rollen vergeben' };
+    const roles = ['admin', 'editor', 'viewer'];
+    if (!roles.includes(role)) return { error: 'Rolle muss admin, editor oder viewer sein' };
+    if (!team.members.includes(user)) return { error: user + ' ist nicht im Team' };
+    const live = t.teams[team.id];
+    live.roles = live.roles || {};
+    live.roles[user] = role;
+    this._saveTeams(t);
+    return { team: live };
   }
 }
 
