@@ -33,6 +33,37 @@ function styleOf(cfg, presetId) {
   return list.find((s) => s.id === presetId) || list[0] || { id: 'ultra', label: 'Ultra Realistisch', palette: ['#0d1b2a', '#415a77', '#e0e1dd'] };
 }
 
+// ---- Face-Lock + Prompt (Vibe · Cast · Persona — strikte Gesichtsbindung) ----
+function faceSeed(id) {
+  let h = 2166136261 >>> 0;
+  const s = String(id || '');
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+function castOf(project, sc) {
+  return (project.cast || []).filter((c) => !(sc.cast || []).length || (sc.cast || []).includes(c.id));
+}
+function buildPrompt(sc, project, cfg) {
+  const vibe = (cfg.vibes || []).find((v) => v.id === project.vibe);
+  const style = styleOf(cfg, project.style && project.style.preset);
+  const parts = [];
+  if (sc.what) parts.push(sc.what);
+  if (sc.look) parts.push('Look: ' + sc.look);
+  if (sc.where) parts.push('Ort: ' + sc.where);
+  if (sc.when) parts.push('Zeit: ' + sc.when);
+  if (vibe) parts.push(`Vibe: ${vibe.label} — ${vibe.hint}`);
+  parts.push('Style: ' + style.label + (project.style && project.style.custom ? ' + ' + project.style.custom : ''));
+  const cam = Object.assign({}, project.camera || {}, sc.camera || {});
+  parts.push('Kamera: ' + [cam.movement, cam.angle, cam.lens, cam.light].filter(Boolean).join(' '));
+  castOf(project, sc).forEach((c) => {
+    parts.push(`CAST ${c.name} [FACE LOCK seed=${c.faceSeed || faceSeed(c.id)}]` +
+      (c.face ? ' Gesicht: ' + c.face : '') + (c.outfit ? ' Outfit: ' + c.outfit : '') +
+      (c.voiceDesc ? ' Stimme: ' + c.voiceDesc : ''));
+  });
+  if (sc.lipsync && sc.lipsync.text) parts.push('Sprechtext: ' + sc.lipsync.text);
+  return parts.filter(Boolean).join(' · ');
+}
+
 // ---- SVG film frame (deterministic per scene+photo) ----
 function makePicSVG(scene, idx, style, cam, w, h) {
   w = w || 1280; h = h || 720;
@@ -107,6 +138,7 @@ ${towers}
 <text x="${w - 28}" y="52" text-anchor="end" fill="#cfd6e4" font-family="Arial, sans-serif" font-size="20">${esc(camLine)}</text>
 <text x="28" y="${h - 26}" fill="#ffffff" font-family="Arial, sans-serif" font-size="26">${esc(where)}</text>
 <text x="28" y="${h - 58}" fill="#e8eefc" font-family="Arial, sans-serif" font-size="22" opacity="0.9">${esc(String(look).slice(0, 90))}</text>
+<text x="28" y="${h - 88}" fill="${c3}" font-family="Arial, sans-serif" font-size="19" opacity="0.95">${esc(String(scene.castLine || '').slice(0, 110))}</text>
 <text x="${w - 28}" y="${h - 52}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="18" opacity="0.75">${esc(fxLine)}</text>
 <text x="${w - 28}" y="${h - 26}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" opacity="0.85">${esc(ROLES[idx] || ('PHOTO ' + (idx + 1)))} · ${idx + 1}/${photoCount(scene, { scene_sec: { photos: 2 } })}</text>
 </svg>`;
@@ -128,6 +160,9 @@ function generatePics(project, filesDir, cfg) {
   (project.scenes || []).forEach((sc, i) => {
     sc.n = i + 1;
     const cam = Object.assign({}, project.camera || {}, sc.camera || {});
+    sc.prompt = buildPrompt(sc, project, cfg);
+    const names = castOf(project, sc).map((c) => `${c.name} [LOCK ${c.faceSeed || faceSeed(c.id)}]`);
+    sc.castLine = names.length ? 'CAST: ' + names.join(' · ') : '';
     const n = photoCount(sc, cfg);
     sc.photoCount = n;
     sc.pics = [];
@@ -168,6 +203,8 @@ function buildVideo(project, filesDir, cfg) {
       per_photo: +per.toFixed(2),
       transition: s.transition || (i === 0 ? 'cut' : 'crossfade'),
       effects: [...(s.effect ? [s.effect] : []), ...fxGlobal],
+      cast: s.cast || [],
+      prompt: s.prompt || '',
       camera: Object.assign({}, project.camera || {}, s.camera || {}),
       what: s.what || '', where: s.where || '', when: s.when || '', look: s.look || '',
       lipsync: (s.lipsync && s.lipsync.text) || ''
@@ -180,6 +217,8 @@ function buildVideo(project, filesDir, cfg) {
     project: project.id,
     name: project.name,
     style: project.style,
+    vibe: project.vibe || null,
+    cast: (project.cast || []).map((c) => ({ id: c.id, name: c.name, faceSeed: c.faceSeed || faceSeed(c.id), face: c.face || '', outfit: c.outfit || '', voiceDesc: c.voiceDesc || '' })),
     fps: (project.style && project.style.fps) || 24,
     resolution: (project.style && project.style.resolution) || '1280x720',
     total_duration: +total.toFixed(2),
@@ -205,6 +244,7 @@ function storyboardHTML(project, m) {
   <div class="pics">${s.pics.map((p, i) => `<figure><img src="pics/${p}" alt=""><figcaption>${i + 1}/${s.pics.length}</figcaption></figure>`).join('')}</div>
   <p class="txt">${s.what || ''} ${s.where ? '· ' + s.where : ''} ${s.when ? '· ' + s.when : ''}</p>
   <p class="cam">${[s.camera.movement, s.camera.angle, s.camera.lens, s.camera.light].join(' · ')}</p>
+  ${s.prompt ? `<p class="cam">PROMPT: ${esc(s.prompt)}</p>` : ''}
 </div>`).join('');
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${m.name} — AURA 2.0 Storyboard</title>
 <style>
@@ -216,7 +256,8 @@ figcaption{text-align:center;opacity:.7;font-size:12px}
 .meta{opacity:.7;font-size:14px}
 </style></head><body>
 <h1>${m.name}</h1>
-<p class="meta">Style: ${m.style ? m.style.preset : ''} · ${m.resolution} · ${m.fps} fps · Laufzeit ${m.total_duration}s · Fade-In ${m.fade ? m.fade.in : 0}s · Fade-Out ${m.fade ? m.fade.out : 0}s (${m.fade ? m.fade.color : '#000'})</p>
+<p class="meta">Style: ${m.style ? m.style.preset : ''} · Vibe: ${esc(m.vibe || '—')} · ${m.resolution} · ${m.fps} fps · Laufzeit ${m.total_duration}s · Fade-In ${m.fade ? m.fade.in : 0}s · Fade-Out ${m.fade ? m.fade.out : 0}s (${m.fade ? m.fade.color : '#000'})</p>
+<p class="meta">CAST: ${(m.cast || []).map((c) => `${esc(c.name)} [LOCK ${esc(c.faceSeed)}]`).join(' · ') || '—'}</p>
 ${scenes}
 </body></html>`;
 }

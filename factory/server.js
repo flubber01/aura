@@ -130,7 +130,7 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/upload$/, async (req, res, m
   const name = String(req.headers['x-file-name'] || ('upload_' + Date.now())).replace(/[^\w.\- ]/g, '_').slice(0, 120);
   const buf = await readBody(req, 220 * 1024 * 1024);
   const dir = store.projFileDir(auth.user, m[1]);
-  const sub = kind === 'kulisse' ? 'kulisse' : (kind === 'audio' ? 'audio' : 'refs');
+  const sub = kind === 'kulisse' ? 'kulisse' : (kind === 'audio' ? 'audio' : (kind === 'face' ? 'face' : 'refs'));
   const subDir = path.join(dir, sub);
   fs.mkdirSync(subDir, { recursive: true });
   const fname = Date.now().toString(36) + '_' + name;
@@ -140,6 +140,7 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/upload$/, async (req, res, m
   proj.uploads = proj.uploads || { kulisse: [], refs: [], audio: [] };
   if (kind === 'kulisse') proj.uploads.kulisse = [entry];
   else if (kind === 'audio') { proj.uploads.audio = [entry]; proj.audio.file = entry.file; }
+  else if (kind === 'face') { proj.uploads.face = proj.uploads.face || []; proj.uploads.face.push(entry); }
   else {
     const max = CFG.refs_max || 20;
     if (proj.uploads.refs.length >= max) throw new Error('Max. ' + max + ' Referenzdateien');
@@ -200,6 +201,53 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/analyze-audio$/, async (req,
   proj.audio.analysis = analysis;
   store.saveProject(auth.user, proj);
   json(res, 200, { ok: true, analysis, project: proj });
+});
+
+// ---- Personas (account-gebundene Charaktere/Künstler: gleiches Gesicht, gleiche Stimme) ----
+route('GET', /^\/api\/factory\/personas$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  json(res, 200, { personas: store.listPersonas(auth.user) });
+});
+route('POST', /^\/api\/factory\/personas$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  json(res, 200, store.createPersona(auth.user, b));
+});
+route('PUT', /^\/api\/factory\/personas\/([\w-]+)$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  if (b.id !== m[1]) return json(res, 400, { error: 'ID passt nicht' });
+  json(res, 200, store.updatePersona(auth.user, b));
+});
+route('POST', /^\/api\/factory\/personas\/([\w-]+)\/upload$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const kind = url.searchParams.get('kind') || 'face'; // face | voice | avatar
+  const name = String(req.headers['x-file-name'] || ('f_' + Date.now())).replace(/[^\w.\- ]/g, '_').slice(0, 100);
+  const buf = await readBody(req, 60 * 1024 * 1024);
+  const dir = store.personaDir(auth.user, m[1]);
+  const subDir = path.join(dir, kind);
+  fs.mkdirSync(subDir, { recursive: true });
+  const fname = Date.now().toString(36) + '_' + name;
+  fs.writeFileSync(path.join(subDir, fname), buf);
+  const list = store.listPersonas(auth.user);
+  const p = list.find((x) => x.id === m[1]);
+  if (!p) return json(res, 404, { error: 'Persona nicht gefunden' });
+  p.assets = p.assets || {};
+  p.assets[kind] = kind + '/' + fname;
+  if (kind === 'voice') {
+    p.voice = p.voice || {};
+    p.voice.sample = kind + '/' + fname;
+  }
+  store.updatePersona(auth.user, p);
+  json(res, 200, { ok: true, persona: p });
+});
+route('GET', /^\/api\/factory\/persona-files\/([\w-]+)\/(.+)$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const dir = store.personaDir(auth.user, m[1]);
+  const rel = path.normalize(m[2]).replace(/^([.][.][/\\])+/, '');
+  const full = path.join(dir, rel);
+  if (!full.startsWith(dir)) return json(res, 403, { error: 'pfad verboten' });
+  sendFile(res, full);
 });
 
 // files (pics, uploads, storyboard) — auth via header or ?token=

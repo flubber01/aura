@@ -158,6 +158,23 @@
     </div>
 
     <div class="panel">
+      <h3>1b · 🎭 Vibe &amp; Cast <small>(Genre für die Generierung · agierende Personen mit Gesichts-Lock)</small></h3>
+      <div id="vibeChips"></div>
+      <div id="vibeInfo" class="mini"></div>
+      <div class="row">
+        <button id="btnAddCast" class="primary">+ Artist (Cast)</button>
+        <button id="btnAddPersona" class="ghost">+ Persona (Bibliothek)</button>
+        <button id="btnBpmSync" class="ghost">🥁 Schnitte an BPM koppeln</button>
+      </div>
+      <div class="refs-head"><b>Agierende Personen</b> — z. B. Artist 1, Artist 2, Artist 3 · Gesichter werden <b>strikt beibehalten</b> (Face-Lock)</div>
+      <div id="castList"></div>
+      <div class="refs-head" style="margin-top:14px"><b>🗂️ Persona-Bibliothek</b> — langfristige Charaktere &amp; Künstler, account-gebunden. Gleiches Gesicht, gleiche Stimme, gleiche Qualität — einfach wiederverwenden statt neu bauen.</div>
+      <div id="personaList"></div>
+      <input type="file" id="castFileInput" accept="image/*" hidden>
+      <input type="file" id="personaFileInput" accept="image/*,audio/*" hidden>
+    </div>
+
+    <div class="panel">
       <h3>2a · 📝 Szenen aus reiner Textdatei <small>(Text → Bilder → Video)</small></h3>
       <p class="hint">Reine <b>.txt</b> hochladen oder Text einfügen — jede Beschreibung wird zur Szene (1–15 s).
         Danach <b>GENERATE PICS</b> (Text→Bild) und <b>GENERATE LONG VIDEO</b> (Bild→Video).</p>

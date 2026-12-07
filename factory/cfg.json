@@ -48,6 +48,24 @@
     { "id": "ueberbelichtet", "label": "Überbelichtet" }
   ],
   "fade": { "in": 1.2, "out": 2.5, "color": "#000000" },
+  "vibes": [
+    { "id": "rnb", "label": "R&B", "kind": "musik", "pace": 8, "beat": true, "transition": "dissolve", "effect": "bloom", "camera": { "movement": "dolly", "angle": "low", "lens": "50mm", "light": "neon" }, "hint": "smooth, warm, langsame Kamerafahrten, weiche Übergänge, Glow" },
+    { "id": "pop", "label": "Pop", "kind": "musik", "pace": 6, "beat": true, "transition": "crossfade", "effect": "bloom", "camera": { "movement": "pan", "angle": "eye-level", "lens": "35mm", "light": "studio" }, "hint": "bunt, energetisch, Schnitte im Beat, helle Looks" },
+    { "id": "techno", "label": "Techno", "kind": "musik", "pace": 4, "beat": true, "transition": "glitch", "effect": "glitch", "camera": { "movement": "handheld", "angle": "dutch", "lens": "24mm", "light": "neon" }, "hint": "dunkel, Stroboskop, industriell, harte Schnitte auf den Beat" },
+    { "id": "drill", "label": "Drill", "kind": "musik", "pace": 6, "beat": true, "transition": "cut", "effect": "filmkorn", "camera": { "movement": "handheld", "angle": "low", "lens": "24mm", "light": "hart" }, "hint": "roh, grauer Drill-Look, aggressive Schnitte, Slow-Mo-Snippets" },
+    { "id": "rap", "label": "Rap / Hip-Hop", "kind": "musik", "pace": 6, "beat": true, "transition": "cut", "effect": "filmkorn", "camera": { "movement": "tracking", "angle": "low", "lens": "35mm", "light": "nacht" }, "hint": "urban, Straße, harte Cuts, Performance-Nahschnitte" },
+    { "id": "trap", "label": "Trap", "kind": "musik", "pace": 5, "beat": true, "transition": "flash", "effect": "speedramp", "camera": { "movement": "zoom", "angle": "dutch", "lens": "24mm", "light": "neon" }, "hint": "Speed-Ramps, Neon, dichte Cuts" },
+    { "id": "rock", "label": "Rock", "kind": "musik", "pace": 5, "beat": true, "transition": "cut", "effect": "shake", "camera": { "movement": "handheld", "angle": "low", "lens": "24mm", "light": "gegenlicht" }, "hint": "Bühne, Gegenlicht, Kamerawackeln, Live-Energie" },
+    { "id": "edm", "label": "EDM", "kind": "musik", "pace": 4, "beat": true, "transition": "zoom", "effect": "lightleak", "camera": { "movement": "crane", "angle": "high", "lens": "18mm", "light": "neon" }, "hint": "Festival, Lichtblitze, Drohnen-Sicht, Build-ups" },
+    { "id": "afrobeats", "label": "Afrobeats", "kind": "musik", "pace": 6, "beat": true, "transition": "crossfade", "effect": "lightleak", "camera": { "movement": "orbit", "angle": "eye-level", "lens": "35mm", "light": "golden-hour" }, "hint": "sonnig, farbenfroh, tanzend, weiche Übergänge" },
+    { "id": "lofi", "label": "Lo-Fi", "kind": "musik", "pace": 10, "beat": true, "transition": "dissolve", "effect": "filmkorn", "camera": { "movement": "statisch", "angle": "eye-level", "lens": "50mm", "light": "kerzen" }, "hint": "ruhig, Filmkorn, warm, lange Einstellungen" },
+    { "id": "nachrichten", "label": "Nachrichten", "kind": "faceless", "pace": 8, "beat": false, "transition": "cut", "effect": "letterbox", "camera": { "movement": "statisch", "angle": "eye-level", "lens": "50mm", "light": "studio" }, "hint": "seriöses News-Setting, Lower-Third-Optik, neutrales Studiolicht, klare Cuts" },
+    { "id": "trailer", "label": "Trailer", "kind": "faceless", "pace": 5, "beat": false, "transition": "fade-black", "effect": "vignette", "camera": { "movement": "push-in", "angle": "low", "lens": "35mm", "light": "gegenlicht" }, "hint": "episch, Fade-to-Black-Schnitte, dramatische Zooms, Spannungsbogen" },
+    { "id": "teaser", "label": "Teaser", "kind": "faceless", "pace": 3, "beat": false, "transition": "flash", "effect": "glitch", "camera": { "movement": "whip-pan", "angle": "dutch", "lens": "24mm", "light": "hart" }, "hint": "kurz, knackig, Blitze, Tempo, offene Fragen" },
+    { "id": "motivation", "label": "Motivation", "kind": "faceless", "pace": 8, "beat": false, "transition": "dissolve", "effect": "bloom", "camera": { "movement": "crane", "angle": "high", "lens": "35mm", "light": "golden-hour" }, "hint": "aufsteigende Fahrten, Sonnenaufgang, weiche Überblendungen, Wärme" },
+    { "id": "doku", "label": "Doku", "kind": "faceless", "pace": 10, "beat": false, "transition": "crossfade", "effect": "vignette", "camera": { "movement": "tracking", "angle": "eye-level", "lens": "35mm", "light": "nacht" }, "hint": "ruhige Beobachtung, natürliches Licht, lange Einstellungen" },
+    { "id": "podcast", "label": "Podcast-Clip", "kind": "faceless", "pace": 12, "beat": false, "transition": "cut", "effect": "", "camera": { "movement": "statisch", "angle": "eye-level", "lens": "50mm", "light": "softbox" }, "hint": "cleanes Studio, statisch, Fokus aufs Gesagte" }
+  ],
   "providers": {
     "image": {
       "type": "placeholder",

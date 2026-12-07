@@ -55,6 +55,7 @@ async function enterStudio() {
   $('#btnLogout').hidden = false;
   $('#userChip').textContent = '👤 ' + state.user;
   await loadCfg();
+  await loadPersonas();
   await loadProjects();
 }
 function logout() {
@@ -144,6 +145,7 @@ function touch(immediate) {
 function renderAll() {
   renderStyle();
   renderCamera();
+  renderVibeCast();
   renderSchnitt();
   renderUploads();
   renderScenes();
@@ -243,6 +245,7 @@ function sceneCard(sc, i) {
     <label>Übergang (in diese Szene)<select data-field="transition">${transOpt(sc.transition || 'crossfade')}</select></label>
     <label>Effekt<select data-field="effect">${fxOpt(sc.effect || '')}</select></label>
   </div>
+  <div class="cast-row"><span class="mini">Cast:</span>${(state.project.cast || []).map((c) => `<button class="chip${(sc.cast || []).includes(c.id) ? ' active' : ''}" data-scenecast="${c.id}">${attr(c.name)}</button>`).join('') || '<span class="mini">— (Cast in 1b anlegen)</span>'}</div>
   <label style="margin-top:10px">Lipsync-Text für diese Szene
     <input data-field="lipsync.text" value="${attr((sc.lipsync || {}).text)}" placeholder="Sprechertext dieser Szene (für News oder Musikvideo)…">
   </label>
@@ -292,6 +295,114 @@ function renderProduction() {
   }
 }
 
+// ---------------- Vibe · Cast · Personas ----------------
+function faceSeed(id) {
+  let h = 2166136261 >>> 0;
+  const s = String(id || '');
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+async function loadPersonas() {
+  const r = await api('/personas');
+  state.personas = r.personas || [];
+}
+function personaFileUrl(pid, rel) {
+  return `${API}/persona-files/${pid}/${rel}?token=${encodeURIComponent(state.token)}`;
+}
+function currentVibe() {
+  return (state.cfg.vibes || []).find((v) => v.id === state.project.vibe) || null;
+}
+function renderVibeCast() {
+  const v = state.project.vibe;
+  const chip = (x) => `<button class="chip${v === x.id ? ' active' : ''}" data-vibe="${x.id}">${x.label}</button>`;
+  const musik = state.cfg.vibes.filter((x) => x.kind === 'musik');
+  const faceless = state.cfg.vibes.filter((x) => x.kind === 'faceless');
+  $('#vibeChips').innerHTML =
+    `<div class="vibe-group"><div class="mini">🎵 Musikvideo-Genre</div><div class="chips">${musik.map(chip).join('')}</div></div>` +
+    `<div class="vibe-group"><div class="mini">🎬 Faceless-Format</div><div class="chips">${faceless.map(chip).join('')}</div></div>`;
+  const vv = currentVibe();
+  $('#vibeInfo').textContent = vv
+    ? `Vibe „${vv.label}" aktiv · empfohlene Szenenlänge ~${vv.pace} s${vv.beat ? ' · Schnitte auf Beat („an BPM koppeln")' : ''} · ${vv.hint}`
+    : 'Kein Vibe gewählt — Style + Kamera regeln den Look.';
+
+  const cast = state.project.cast || [];
+  $('#castList').innerHTML = cast.map((c) => `
+<div class="persona-card" data-castcard="${c.id}">
+  <div class="p-head">
+    <span class="p-dot" style="background:${attr(c.color || '#7b5cff')}"></span>
+    <input data-cfield="name" value="${attr(c.name)}" style="width:150px" title="Name — z. B. Artist 1">
+    <span class="badge">FACE LOCK ${faceSeed(c.id)}</span>
+    ${c.faceFile ? `<img class="p-thumb" src="${fileUrl(c.faceFile)}" alt="">` : ''}
+    <button class="rm" data-crm="${c.id}" title="entfernen">✕</button>
+  </div>
+  <input data-cfield="face" value="${attr(c.face || '')}" placeholder="Gesicht — strikte Beschreibung (wird in JEDER Generierung beibehalten)">
+  <input data-cfield="outfit" value="${attr(c.outfit || '')}" placeholder="Outfit / Style">
+  <input data-cfield="voiceDesc" value="${attr(c.voiceDesc || '')}" placeholder="Stimme — Beschreibung für gleiche Qualität überall">
+  <div class="row" style="margin:2px 0 0">
+    <button class="ghost" data-cface="${c.id}">📷 Gesicht-Referenz</button>
+    <button class="ghost" data-csave="${c.id}">🔒 als Persona sichern</button>
+  </div>
+</div>`).join('') || '<span class="mini">Noch kein Cast — „+ Artist" fügt agierende Personen hinzu (Artist 1, Artist 2, Artist 3 …). Gesichter werden strikt beibehalten.</span>';
+
+  $('#personaList').innerHTML = state.personas.map((p) => `
+<div class="persona-card" data-pid="${p.id}">
+  <div class="p-head">
+    ${p.assets && p.assets.avatar ? `<img class="p-thumb" src="${personaFileUrl(p.id, p.assets.avatar)}" alt="">` : `<span class="p-dot" style="background:${attr(p.color || '#7b5cff')}"></span>`}
+    <input data-pfield="name" value="${attr(p.name)}" style="width:150px">
+    <span class="badge gold">${attr(p.typ)}</span>
+    <span class="badge">LOCK ${p.faceSeed || faceSeed(p.id)}</span>
+    <button class="rm" data-padd="${p.id}" title="in Cast übernehmen">→ Cast</button>
+  </div>
+  <input data-pfield="face" value="${attr(p.face || '')}" placeholder="Gesicht — strikte Beschreibung">
+  <input data-pfield="outfit" value="${attr(p.outfit || '')}" placeholder="Outfit / Style">
+  <input data-pfield="voice.desc" value="${attr((p.voice && p.voice.desc) || '')}" placeholder="Stimme — Beschreibung">
+  <div class="row" style="margin:2px 0 0">
+    <button class="ghost" data-pface="${p.id}">📷 Gesicht-Ref</button>
+    <button class="ghost" data-pvoice="${p.id}">🎙️ Stimmen-Sample</button>
+    ${(p.assets && p.assets.face) ? `<img class="p-thumb" src="${personaFileUrl(p.id, p.assets.face)}" alt="">` : ''}
+    ${(p.voice && p.voice.sample) ? '<span class="mini">🎙️ Sample gespeichert</span>' : ''}
+  </div>
+</div>`).join('') || '<span class="mini">Bibliothek leer — Personas sind account-gebunden und bleiben langfristig gespeichert: gleiches Gesicht, gleiche Stimme, gleiche Qualität.</span>';
+}
+function applyVibe(id) {
+  state.project.vibe = id;
+  const vv = currentVibe();
+  if (vv) {
+    if (vv.camera) state.project.camera = Object.assign({}, state.project.camera, vv.camera);
+    if (vv.transition) state.project.transitionDefault = vv.transition;
+    if (vv.effect) (state.project.scenes || []).forEach((s) => { if (!s.effect) s.effect = vv.effect; });
+  }
+  touch();
+  renderCamera();
+  renderSchnitt();
+  renderVibeCast();
+}
+function bpmSync() {
+  const bpm = parseInt($('#bpmInput').value, 10) || 120;
+  const beat = 60 / bpm;
+  (state.project.scenes || []).forEach((s) => {
+    const beats = Math.max(1, Math.round((s.duration || 6) / beat));
+    s.duration = Math.max(1, Math.min(15, Math.round(beats * beat)));
+  });
+  touch();
+  renderScenes();
+  $('#prodStatus').textContent = `Szenen an ${bpm} BPM gekoppelt ✓`;
+  $('#prodStatus').style.color = 'var(--ok)';
+}
+function ensureCast(name) {
+  const cast = state.project.cast = state.project.cast || [];
+  let c = cast.find((x) => x.name.toLowerCase() === String(name).toLowerCase());
+  if (!c) {
+    c = {
+      id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name: String(name).slice(0, 60), face: '', outfit: '', voiceDesc: '', faceFile: '',
+      color: '#' + ((Math.random() * 0xffffff) | 0).toString(16).padStart(6, '0')
+    };
+    cast.push(c);
+  }
+  return c;
+}
+
 // ---------------- scenes ops ----------------
 function newSceneId() {
   return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -334,7 +445,7 @@ function plan3() {
 function parseTextToScenes(raw, defaultSec) {
   const text = String(raw || '').replace(/\r/g, '').trim();
   if (!text) return [];
-  const structured = /(^|\n)\s*(Was|Wann|Wo|Look|Dauer|Kamera|Effekt|Übergang|Text|Lipsync)\s*:/im.test(text);
+  const structured = /(^|\n)\s*(Was|Wann|Wo|Look|Dauer|Kamera|Effekt|Übergang|Text|Lipsync|Cast)\s*:/im.test(text);
   const scenes = [];
   const mk = (o) => Object.assign(emptyScene(defaultSec), o);
 
@@ -342,7 +453,7 @@ function parseTextToScenes(raw, defaultSec) {
     text.split(/\n\s*\n+/).forEach((b) => {
       const o = { camera: {}, lipsync: { text: '' } };
       b.split('\n').forEach((ln) => {
-        const m = ln.match(/^\s*(Was|Wann|Wo|Look|Dauer|Kamera|Effekt|Übergang|Text|Lipsync)\s*:\s*(.*)$/i);
+        const m = ln.match(/^\s*(Was|Wann|Wo|Look|Dauer|Kamera|Effekt|Übergang|Text|Lipsync|Cast)\s*:\s*(.*)$/i);
         if (!m) return;
         const k = m[1].toLowerCase().replace('ü', 'u');
         const v = m[2].trim();
@@ -370,6 +481,7 @@ function parseTextToScenes(raw, defaultSec) {
           const hit = v.toLowerCase().split(/[\s,/]+/).find((i) => knownT.includes(i));
           if (hit) o.transition = hit;
         } else if (k === 'text' || k === 'lipsync') o.lipsync.text = v;
+        else if (k === 'cast') o._castNames = v.split(',').map((x) => x.trim()).filter(Boolean);
       });
       if (o.what || o.look || o.where || o.lipsync.text) scenes.push(mk(o));
     });
@@ -403,6 +515,12 @@ function textToScenes(replace) {
   const raw = $('#textImport').value;
   const sec = Math.max(1, Math.min(15, parseInt($('#secPerScene').value, 10) || 6));
   const scenes = parseTextToScenes(raw, sec);
+  scenes.forEach((s) => {
+    if (s._castNames && s._castNames.length) {
+      s.cast = s._castNames.map((n) => ensureCast(n).id);
+      delete s._castNames;
+    }
+  });
   if (!scenes.length) {
     $('#prodStatus').textContent = 'Kein Text da — zuerst Text einfügen oder .txt hochladen.';
     $('#prodStatus').style.color = 'var(--err)';
@@ -445,6 +563,19 @@ function bindSceneEvents() {
     touch();
   });
   $('#sceneList').addEventListener('click', (e) => {
+    const castId = e.target.dataset.scenecast;
+    if (castId) {
+      const card = e.target.closest('.scene-card');
+      const sc = card && (state.project.scenes || []).find((s) => s.id === card.dataset.scene);
+      if (sc) {
+        sc.cast = sc.cast || [];
+        const i = sc.cast.indexOf(castId);
+        if (i >= 0) sc.cast.splice(i, 1); else sc.cast.push(castId);
+        e.target.classList.toggle('active');
+        touch();
+      }
+      return;
+    }
     const rm = e.target.dataset.remove;
     if (rm) {
       state.project.scenes = (state.project.scenes || []).filter((s) => s.id !== rm);
@@ -837,6 +968,143 @@ function bind() {
   $('#btnAdd10').addEventListener('click', () => addScene(10));
   $('#btnAddN').addEventListener('click', () => addScene(Math.max(1, Math.min(500, parseInt($('#addCount').value, 10) || 1))));
   $('#btnPlan3').addEventListener('click', plan3);
+
+  // Vibe · Cast · Personas
+  $('#vibeChips').addEventListener('click', (e) => {
+    const id = e.target.dataset.vibe;
+    if (id) applyVibe(id);
+  });
+  $('#btnBpmSync').addEventListener('click', bpmSync);
+  $('#btnAddCast').addEventListener('click', () => {
+    const n = (state.project.cast || []).length + 1;
+    const c = {
+      id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name: 'Artist ' + n, face: '', outfit: '', voiceDesc: '', faceFile: '',
+      color: '#' + ((Math.random() * 0xffffff) | 0).toString(16).padStart(6, '0')
+    };
+    (state.project.cast = state.project.cast || []).push(c);
+    touch();
+    renderVibeCast();
+  });
+  $('#btnAddPersona').addEventListener('click', async () => {
+    await api('/personas', { method: 'POST', body: { name: 'Persona ' + (state.personas.length + 1), typ: 'kuenstler' } });
+    await loadPersonas();
+    renderVibeCast();
+  });
+  $('#castList').addEventListener('input', (e) => {
+    const card = e.target.closest('.persona-card');
+    const f = e.target.dataset.cfield;
+    if (!card || !f) return;
+    const c = (state.project.cast || []).find((x) => x.id === card.dataset.castcard);
+    if (!c) return;
+    c[f] = e.target.value;
+    touch();
+  });
+  $('#castList').addEventListener('click', async (e) => {
+    const rm = e.target.dataset.crm;
+    if (rm) {
+      state.project.cast = (state.project.cast || []).filter((x) => x.id !== rm);
+      (state.project.scenes || []).forEach((s) => { if (s.cast) s.cast = s.cast.filter((id) => id !== rm); });
+      touch();
+      renderVibeCast();
+      renderScenes();
+      return;
+    }
+    if (e.target.dataset.cface) {
+      state.castFileTarget = e.target.dataset.cface;
+      $('#castFileInput').click();
+      return;
+    }
+    const cs = e.target.dataset.csave;
+    if (cs) {
+      const c = (state.project.cast || []).find((x) => x.id === cs);
+      if (!c) return;
+      await api('/personas', { method: 'POST', body: { name: c.name, typ: 'kuenstler', face: c.face, outfit: c.outfit, voiceDesc: c.voiceDesc, color: c.color, faceSeed: faceSeed(c.id) } });
+      await loadPersonas();
+      renderVibeCast();
+      $('#prodStatus').textContent = 'Persona gesichert ✓ — langfristig in deiner Bibliothek (gleiches Gesicht, gleiche Stimme).';
+      $('#prodStatus').style.color = 'var(--ok)';
+    }
+  });
+  $('#castFileInput').addEventListener('change', async () => {
+    const f = $('#castFileInput').files && $('#castFileInput').files[0];
+    const target = state.castFileTarget;
+    $('#castFileInput').value = '';
+    if (!f || !target) return;
+    try {
+      await api(`/projects/${state.project.id}/upload?kind=face`, { method: 'POST', body: f, headers: { 'X-File-Name': encodeURIComponent(f.name) } });
+      state.project = await api('/projects/' + state.project.id);
+      const up = state.project.uploads.face || [];
+      const entry = up[up.length - 1];
+      const c = (state.project.cast || []).find((x) => x.id === target);
+      if (c && entry) c.faceFile = entry.file;
+      touch();
+      renderVibeCast();
+    } catch (e) {
+      $('#prodStatus').textContent = e.message;
+      $('#prodStatus').style.color = 'var(--err)';
+    }
+  });
+  $('#personaList').addEventListener('input', (e) => {
+    const f = e.target.dataset.pfield;
+    const card = e.target.closest('.persona-card');
+    if (!f || !card || !card.dataset.pid) return;
+    const p = state.personas.find((x) => x.id === card.dataset.pid);
+    if (!p) return;
+    if (f.includes('.')) {
+      const [a, b] = f.split('.');
+      p[a] = p[a] || {};
+      p[a][b] = e.target.value;
+    } else p[f] = e.target.value;
+    clearTimeout(state.personaTimer);
+    state.personaTimer = setTimeout(() => {
+      api('/personas/' + p.id, { method: 'PUT', body: p }).then(() => {
+        $('#prodStatus').textContent = 'Persona gespeichert ✓';
+        $('#prodStatus').style.color = 'var(--ok)';
+      }).catch((er) => {
+        $('#prodStatus').textContent = er.message;
+        $('#prodStatus').style.color = 'var(--err)';
+      });
+    }, 700);
+  });
+  $('#personaList').addEventListener('click', async (e) => {
+    const card = e.target.closest('.persona-card');
+    const pid = card && card.dataset.pid;
+    const add = e.target.dataset.padd;
+    if (add) {
+      const p = state.personas.find((x) => x.id === add);
+      if (p) {
+        const c = ensureCast(p.name);
+        c.face = c.face || p.face;
+        c.outfit = c.outfit || p.outfit;
+        c.voiceDesc = c.voiceDesc || ((p.voice && p.voice.desc) || '');
+        c.color = p.color || c.color;
+        c.personaId = p.id;
+        touch();
+        renderVibeCast();
+        renderScenes();
+      }
+      return;
+    }
+    if (e.target.dataset.pface || e.target.dataset.pvoice) {
+      state.personaFileTarget = { id: pid, kind: e.target.dataset.pface ? 'face' : 'voice' };
+      $('#personaFileInput').click();
+    }
+  });
+  $('#personaFileInput').addEventListener('change', async () => {
+    const f = $('#personaFileInput').files && $('#personaFileInput').files[0];
+    const t = state.personaFileTarget;
+    $('#personaFileInput').value = '';
+    if (!f || !t) return;
+    try {
+      await api(`/personas/${t.id}/upload?kind=${t.kind}`, { method: 'POST', body: f, headers: { 'X-File-Name': encodeURIComponent(f.name) } });
+      await loadPersonas();
+      renderVibeCast();
+    } catch (e) {
+      $('#prodStatus').textContent = e.message;
+      $('#prodStatus').style.color = 'var(--err)';
+    }
+  });
   $('#btnTextToScenes').addEventListener('click', () => textToScenes(false));
   $('#btnTxtReplace').addEventListener('click', () => textToScenes(true));
   bindSceneEvents();

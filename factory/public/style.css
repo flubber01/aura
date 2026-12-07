@@ -211,6 +211,18 @@ main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   padding: 6px 9px; font-size: 11px; color: var(--acc2); overflow-x: auto; white-space: nowrap;
 }
 
+.persona-card {
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 12px;
+  padding: 10px 12px; margin: 8px 0; display: flex; flex-direction: column; gap: 7px;
+}
+.persona-card .p-head { display: flex; align-items: center; gap: 8px; }
+.persona-card .p-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.persona-card .p-thumb { width: 38px; height: 38px; object-fit: cover; border-radius: 8px; }
+.persona-card input { padding: 6px 9px; font-size: 12.5px; }
+.cast-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.vibe-group { margin: 4px 0; }
+#vibeInfo { margin: 6px 0 10px; }
+
 @media (max-width: 1100px) {
   #studioView { grid-template-columns: 1fr; }
   #sidebar { position: static; max-height: none; }

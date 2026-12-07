@@ -114,6 +114,8 @@ class Store {
       uploads: { kulisse: [], refs: [], audio: [] },
       audio: { file: '', bpm: 120, analysis: null },
       lipsync: { mode: 'news', text: '', voice: 'default' },
+      vibe: '',
+      cast: [],
       fade: { in: 1.2, out: 2.5, color: '#000000' },
       fxGlobal: [],
       production: { picsDone: false, videoDone: false }
@@ -124,6 +126,52 @@ class Store {
   projFileDir(user, id) {
     const d = path.join(this.userDir(user), 'files', id);
     fs.mkdirSync(path.join(d, 'pics'), { recursive: true });
+    return d;
+  }
+
+  // ---- Personas (account-gebundene, langfristige Charaktere/Künstler) ----
+  personaFile(user) { return path.join(this.userDir(user), 'personas.json'); }
+  listPersonas(user) { return this._read(this.personaFile(user), []); }
+  _savePersonas(user, list) { this._write(this.personaFile(user), list); }
+  createPersona(user, p) {
+    p = p || {};
+    const id = 'n' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+    const persona = {
+      id,
+      name: String(p.name || 'Neue Persona').slice(0, 80),
+      typ: p.typ || 'kuenstler',
+      face: p.face || '',
+      faceSeed: p.faceSeed || '',
+      outfit: p.outfit || '',
+      style: p.style || '',
+      voice: {
+        desc: (p.voice && p.voice.desc) || p.voiceDesc || '',
+        ttsVoiceId: (p.voice && p.voice.ttsVoiceId) || '',
+        sample: (p.voice && p.voice.sample) || ''
+      },
+      color: p.color || '#7b5cff',
+      assets: {},
+      created: Date.now(),
+      updated: Date.now()
+    };
+    const list = this.listPersonas(user);
+    list.push(persona);
+    this._savePersonas(user, list);
+    return persona;
+  }
+  updatePersona(user, p) {
+    if (!p || !p.id) throw new Error('Persona ohne ID');
+    const list = this.listPersonas(user);
+    const i = list.findIndex((x) => x.id === p.id);
+    if (i < 0) throw new Error('Persona nicht gefunden');
+    p.updated = Date.now();
+    list[i] = p;
+    this._savePersonas(user, list);
+    return p;
+  }
+  personaDir(user, id) {
+    const d = path.join(this.userDir(user), 'personas', id);
+    fs.mkdirSync(d, { recursive: true });
     return d;
   }
 }
