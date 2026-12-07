@@ -224,6 +224,22 @@ main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   padding: 6px 9px; font-size: 11px; color: var(--acc2); overflow-x: auto; white-space: nowrap;
 }
 
+/* Settings-Modal (⚙️) */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(5, 4, 2, .72); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.modal {
+  width: 560px; max-width: 95vw; max-height: 88vh; overflow-y: auto;
+  background: var(--panel); border: 1px solid rgba(212, 175, 55, .45);
+  border-radius: 18px; padding: 20px 22px;
+  box-shadow: 0 40px 120px rgba(0, 0, 0, .7);
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.modal-head h3 { margin: 0; }
+.modal .panel { margin: 10px 0; }
+
 /* Startseite */
 #homeView { max-width: 1200px; margin: 0 auto; padding: 26px 22px 70px; }
 .home-hero {

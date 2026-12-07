@@ -924,7 +924,8 @@
       "label": "Bild-Generator (Text→Bild)",
       "endpoint": "",
       "model": "Lightricks/LTX-Video",
-      "hf_token_env": "HF_TOKEN"
+      "hf_token_env": "HF_TOKEN",
+      "token": ""
     },
     "video": {
       "type": "preview",
@@ -935,16 +936,19 @@
     "whisper": {
       "label": "Whisper / whisperflow (Audio-Analyse + Transkript)",
       "endpoint": "",
-      "model": "whisper-1"
+      "model": "whisper-1",
+      "token": ""
     },
     "voice": {
       "label": "Eigene Stimme / TTS einspeisen",
       "endpoint": "",
-      "voice": "default"
+      "voice": "default",
+      "token": ""
     },
     "lipsync": {
       "label": "Lipsync-Service (optional)",
-      "endpoint": ""
+      "endpoint": "",
+      "token": ""
     }
   }
 }

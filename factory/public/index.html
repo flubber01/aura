@@ -17,6 +17,7 @@
   </div>
   <div class="user-bar">
     <button id="btnHome" class="ghost" hidden>🏠 Start</button>
+    <button id="btnSettings" class="ghost" title="Einstellungen — Provider, Tokens, Posting" hidden>⚙️</button>
     <span id="userChip"></span>
     <button id="btnLogout" class="ghost" hidden>Logout</button>
   </div>
@@ -142,22 +143,6 @@
       <label class="mini" style="display:flex;gap:8px;align-items:center;margin-top:8px">
         <input type="checkbox" id="capBurn" style="width:auto"> Captions auf Frames brennen (Untertitel eingebrannt)
       </label>
-    </div>
-
-    <div class="panel">
-      <h3>📤 Posting &amp; Teilen <small>(Upload über deinen Account)</small></h3>
-      <div id="postingEndpoints"></div>
-      <div class="mini">Ohne Endpoint öffnet der Button die Plattform-Seite; mit Endpoint (z. B. n8n-Webhook) wird direkt gepostet.</div>
-    </div>
-
-    <div class="panel">
-      <h3>🔌 Provider / API-Endpoints <small>(Platzhalter — Links eintragen)</small></h3>
-      <label>Whisper / whisperflow <input id="epWhisper" placeholder="https://…  (Transkript)"></label>
-      <label>Eigene Stimme / TTS <input id="epVoice" placeholder="https://…  (Stimme einspeisen)"></label>
-      <label>Lipsync-Service <input id="epLipsync" placeholder="https://…"></label>
-      <label>HF-Modell / ZeroGPU <input id="epHF" placeholder="https://…  (HF_TOKEN via Env)"></label>
-      <button id="btnSaveCfg" class="ghost">Endpoints speichern</button>
-      <div id="cfgInfo" class="mini"></div>
     </div>
 
     <div class="panel">
@@ -332,6 +317,41 @@
 
   </main>
 </section>
+
+<!-- ============ EINSTELLUNGEN (⚙️ oben rechts) ============ -->
+<div id="settingsModal" class="modal-backdrop" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h3>⚙️ Einstellungen — Provider, Tokens &amp; Posting</h3>
+      <button id="btnCloseSettings" class="ghost">✕</button>
+    </div>
+
+    <div class="panel">
+      <h3>🔑 Credentials / Tokens</h3>
+      <label>HF-Token (Hugging Face) <input id="credHF" type="password" placeholder="hf_…  — wird als Authorization mitgeschickt"></label>
+      <label>Whisper-Token <input id="credWhisper" type="password" placeholder="optional"></label>
+      <label>Voice / TTS-Token <input id="credVoice" type="password" placeholder="optional"></label>
+      <label>Lipsync-Token <input id="credLipsync" type="password" placeholder="optional"></label>
+    </div>
+
+    <div class="panel">
+      <h3>🔌 Provider / API-Endpoints</h3>
+      <label>Whisper / whisperflow (Transkript) <input id="epWhisper" placeholder="https://…"></label>
+      <label>Eigene Stimme / TTS <input id="epVoice" placeholder="https://…"></label>
+      <label>Lipsync-Service <input id="epLipsync" placeholder="https://…"></label>
+      <label>HF-Modell / ZeroGPU <input id="epHF" placeholder="https://…"></label>
+    </div>
+
+    <div class="panel">
+      <h3>📤 Posting &amp; Teilen</h3>
+      <div id="postingEndpoints"></div>
+      <div class="mini">Ohne Endpoint öffnet der Button die Plattform-Seite; mit Endpoint (z. B. n8n-Webhook) wird direkt gepostet.</div>
+    </div>
+
+    <button id="btnSaveCfg" class="primary">Speichern</button>
+    <div id="cfgInfo" class="mini"></div>
+  </div>
+</div>
 
 <script src="app.js"></script>
 </body>

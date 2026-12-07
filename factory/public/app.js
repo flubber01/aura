@@ -51,6 +51,7 @@ async function doAuth(register) {
 async function enterStudio() {
   $('#loginView').hidden = true;
   $('#btnHome').hidden = false;
+  $('#btnSettings').hidden = false;
   $('#btnLogout').hidden = false;
   $('#userChip').textContent = '👤 ' + state.user;
   await loadCfg();
@@ -96,6 +97,10 @@ async function loadCfg() {
   $('#epVoice').value = c.providers.voice.endpoint || '';
   $('#epLipsync').value = c.providers.lipsync.endpoint || '';
   $('#epHF').value = c.providers.image.endpoint || '';
+  $('#credHF').value = c.providers.image.token || '';
+  $('#credWhisper').value = c.providers.whisper.token || '';
+  $('#credVoice').value = c.providers.voice.token || '';
+  $('#credLipsync').value = c.providers.lipsync.token || '';
 }
 async function saveCfg() {
   const p = state.cfg.providers;
@@ -103,6 +108,10 @@ async function saveCfg() {
   p.voice.endpoint = $('#epVoice').value.trim();
   p.lipsync.endpoint = $('#epLipsync').value.trim();
   p.image.endpoint = $('#epHF').value.trim();
+  p.image.token = $('#credHF').value.trim();
+  p.whisper.token = $('#credWhisper').value.trim();
+  p.voice.token = $('#credVoice').value.trim();
+  p.lipsync.token = $('#credLipsync').value.trim();
   Object.entries(state.cfg.posting || {}).forEach(([k, v]) => {
     const inp = document.querySelector(`[data-postep="${k}"]`);
     if (inp) v.endpoint = inp.value.trim();
@@ -1720,6 +1729,11 @@ function bind() {
   $('#bpmInput').addEventListener('change', (e) => { state.project.audio.bpm = parseInt(e.target.value, 10) || 120; touch(); });
   $('#btnAnalyze').addEventListener('click', analyzeAudio);
   $('#btnSaveCfg').addEventListener('click', saveCfg);
+  $('#btnSettings').addEventListener('click', () => { $('#settingsModal').hidden = false; });
+  $('#btnCloseSettings').addEventListener('click', () => { $('#settingsModal').hidden = true; });
+  $('#settingsModal').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) e.currentTarget.hidden = true;
+  });
 }
 
 async function boot() {

@@ -200,9 +200,11 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/voice-queue$/, async (req, r
     q.status = 'Queue bereit (kein Voice-Endpoint gesetzt)';
     if (voiceCfg.endpoint) {
       try {
+        const vHeaders = { 'Content-Type': 'application/json' };
+        if (voiceCfg.token) vHeaders['Authorization'] = 'Bearer ' + voiceCfg.token;
         const r = await fetch(voiceCfg.endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: vHeaders,
           body: JSON.stringify({ text: q.text, voice: q.voice, scene: q.id, duration: q.duration })
         });
         if (r.ok) {
