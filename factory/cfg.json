@@ -1,0 +1,1172 @@
+{
+  "app": "CREEDSTREETSTUDIO47 · Content Creation Factory",
+  "branding": "CREEDSTREETSTUDIO47",
+  "port": 8787,
+  "refs_max": 20,
+  "scene_sec": {
+    "min": 1,
+    "max": 15,
+    "photos": 2,
+    "photos_long": 3,
+    "long_at": 15
+  },
+  "styles": [
+    {
+      "id": "ultra",
+      "label": "Ultra Realistisch",
+      "palette": [
+        "#0d1b2a",
+        "#415a77",
+        "#e0e1dd"
+      ]
+    },
+    {
+      "id": "cyberpunk",
+      "label": "Cyberpunk",
+      "palette": [
+        "#12042b",
+        "#7b2ff7",
+        "#00f0ff"
+      ]
+    },
+    {
+      "id": "cinematic",
+      "label": "Cinematic",
+      "palette": [
+        "#1b1b1f",
+        "#4a3f6b",
+        "#f4a259"
+      ]
+    },
+    {
+      "id": "anime",
+      "label": "Anime",
+      "palette": [
+        "#141e46",
+        "#ff6fae",
+        "#ffe36e"
+      ]
+    },
+    {
+      "id": "noir",
+      "label": "Film Noir",
+      "palette": [
+        "#0a0a0a",
+        "#3a3a3a",
+        "#d0d0d0"
+      ]
+    },
+    {
+      "id": "doku",
+      "label": "Dokumentarisch",
+      "palette": [
+        "#12261e",
+        "#3e7c59",
+        "#d8c99b"
+      ]
+    },
+    {
+      "id": "neon",
+      "label": "Neon Dreams",
+      "palette": [
+        "#17002b",
+        "#ff2e97",
+        "#22e1ff"
+      ]
+    },
+    {
+      "id": "retro",
+      "label": "Retro Film",
+      "palette": [
+        "#2b1d0e",
+        "#a0522d",
+        "#ffd9a0"
+      ]
+    },
+    {
+      "id": "fantasy",
+      "label": "Fantasy",
+      "palette": [
+        "#101b3a",
+        "#2e8b8b",
+        "#f2e2a8"
+      ]
+    },
+    {
+      "id": "werbung",
+      "label": "Werbe-Look",
+      "palette": [
+        "#f0efe9",
+        "#c9a227",
+        "#151515"
+      ]
+    }
+  ],
+  "camera": {
+    "movement": [
+      "statisch",
+      "pan",
+      "tilt",
+      "dolly",
+      "zoom",
+      "orbit",
+      "handheld",
+      "crane",
+      "tracking",
+      "push-in",
+      "pull-out",
+      "aerial",
+      "arc",
+      "whip-pan",
+      "vertigo",
+      "time-lapse",
+      "POV"
+    ],
+    "angle": [
+      "eye-level",
+      "low",
+      "high",
+      "dutch",
+      "birds-eye",
+      "worms-eye",
+      "over-shoulder",
+      "front",
+      "profil",
+      "POV"
+    ],
+    "lens": [
+      "14mm",
+      "24mm",
+      "35mm",
+      "50mm",
+      "85mm",
+      "135mm",
+      "200mm",
+      "macro",
+      "fisheye",
+      "anamorph"
+    ],
+    "light": [
+      "golden-hour",
+      "blau",
+      "neon",
+      "nacht",
+      "studio",
+      "gegenlicht",
+      "regen",
+      "kerzen",
+      "mondlicht",
+      "hart",
+      "softbox",
+      "silhouett"
+    ]
+  },
+  "camera_presets": [
+    {
+      "id": "cine-slow",
+      "label": "🎬 Cinematic Slow Push",
+      "desc": "Langsame Annäherung, dramatisch, erzählerisch",
+      "camera": {
+        "movement": "dolly",
+        "angle": "eye-level",
+        "lens": "50mm",
+        "light": "golden-hour"
+      }
+    },
+    {
+      "id": "action-handheld",
+      "label": "💥 Action Handheld",
+      "desc": "Rohe Energie, Kampf/Verfolgung, mitten drin",
+      "camera": {
+        "movement": "handheld",
+        "angle": "low",
+        "lens": "24mm",
+        "light": "hart"
+      }
+    },
+    {
+      "id": "doku",
+      "label": "🎥 Doku-Beobachtung",
+      "desc": "Ruhig, dokumentarisch, natürlich",
+      "camera": {
+        "movement": "tracking",
+        "angle": "eye-level",
+        "lens": "35mm",
+        "light": "nacht"
+      }
+    },
+    {
+      "id": "rap-360",
+      "label": "🎤 Rap Performance 360",
+      "desc": "Artist umkreisen, dominant, Bühne",
+      "camera": {
+        "movement": "orbit",
+        "angle": "low",
+        "lens": "35mm",
+        "light": "neon"
+      }
+    },
+    {
+      "id": "mv-energie",
+      "label": "⚡ Musikvideo-Energie",
+      "desc": "Schnelle Bewegung, schräge Winkel, Beat",
+      "camera": {
+        "movement": "whip-pan",
+        "angle": "dutch",
+        "lens": "24mm",
+        "light": "neon"
+      }
+    },
+    {
+      "id": "trailer-epic",
+      "label": "🍿 Trailer-Epos",
+      "desc": "Spannungsaufbau, Gegenlicht, episch",
+      "camera": {
+        "movement": "push-in",
+        "angle": "low",
+        "lens": "35mm",
+        "light": "gegenlicht"
+      }
+    },
+    {
+      "id": "krimi-noir",
+      "label": "🕵 Krimi / Noir",
+      "desc": "Schatten, Verfolgung, Unbehagen",
+      "camera": {
+        "movement": "vertigo",
+        "angle": "dutch",
+        "lens": "50mm",
+        "light": "nacht"
+      }
+    },
+    {
+      "id": "interview",
+      "label": "🎙 Interview",
+      "desc": "Ruhig, Fokus auf Person, weiches Licht",
+      "camera": {
+        "movement": "statisch",
+        "angle": "eye-level",
+        "lens": "85mm",
+        "light": "softbox"
+      }
+    },
+    {
+      "id": "vlog",
+      "label": "🤳 Vlog / Selfie",
+      "desc": "Nah, persönlich, direkt",
+      "camera": {
+        "movement": "handheld",
+        "angle": "front",
+        "lens": "24mm",
+        "light": "golden-hour"
+      }
+    },
+    {
+      "id": "drohne",
+      "label": "🚁 Drohnen-Pass",
+      "desc": "Überblick, Weite, Landschaft",
+      "camera": {
+        "movement": "aerial",
+        "angle": "high",
+        "lens": "18mm",
+        "light": "golden-hour"
+      }
+    },
+    {
+      "id": "timelapse",
+      "label": "⏳ Time-Lapse",
+      "desc": "Zeit vergeht, Wolken, Stadt",
+      "camera": {
+        "movement": "time-lapse",
+        "angle": "high",
+        "lens": "24mm",
+        "light": "blau"
+      }
+    },
+    {
+      "id": "slowmo-drama",
+      "label": "🌒 Slow-Mo-Drama",
+      "desc": "Erhaben, Gegenlicht, gefühlte Zeit",
+      "camera": {
+        "movement": "crane",
+        "angle": "low",
+        "lens": "85mm",
+        "light": "gegenlicht"
+      }
+    },
+    {
+      "id": "werbe",
+      "label": "✨ Werbe-Glanz",
+      "desc": "Produkt, glänzend, perfekt ausgeleuchtet",
+      "camera": {
+        "movement": "orbit",
+        "angle": "eye-level",
+        "lens": "50mm",
+        "light": "studio"
+      }
+    },
+    {
+      "id": "horror",
+      "label": "👻 Horror Found-Footage",
+      "desc": "Unruhig, echt, unvorhersehbar",
+      "camera": {
+        "movement": "handheld",
+        "angle": "POV",
+        "lens": "18mm",
+        "light": "nacht"
+      }
+    },
+    {
+      "id": "news",
+      "label": "📰 News-Studio",
+      "desc": "Seriös, klar, statisch",
+      "camera": {
+        "movement": "statisch",
+        "angle": "eye-level",
+        "lens": "50mm",
+        "light": "studio"
+      }
+    },
+    {
+      "id": "sport",
+      "label": "🏟 Sport-Kampf",
+      "desc": "Action aus der Distanz, tele, hart",
+      "camera": {
+        "movement": "tracking",
+        "angle": "low",
+        "lens": "200mm",
+        "light": "hart"
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "id": "crossfade",
+      "label": "Nahtlos (Crossfade)"
+    },
+    {
+      "id": "cut",
+      "label": "Harter Cut"
+    },
+    {
+      "id": "dissolve",
+      "label": "Überblende (Dissolve)"
+    },
+    {
+      "id": "fade-black",
+      "label": "Fade → Schwarz"
+    },
+    {
+      "id": "fade-white",
+      "label": "Fade → Weiß"
+    },
+    {
+      "id": "zoom",
+      "label": "Zoom-Übergang"
+    },
+    {
+      "id": "slide",
+      "label": "Slide"
+    },
+    {
+      "id": "flash",
+      "label": "Lichtblitz"
+    },
+    {
+      "id": "wipe",
+      "label": "Wisch (Wipe)"
+    },
+    {
+      "id": "glitch",
+      "label": "Glitch-Cut"
+    }
+  ],
+  "effects": [
+    {
+      "id": "filmkorn",
+      "label": "Filmkorn"
+    },
+    {
+      "id": "letterbox",
+      "label": "Letterbox 2.39:1"
+    },
+    {
+      "id": "vignette",
+      "label": "Vignette"
+    },
+    {
+      "id": "bokeh",
+      "label": "Bokeh"
+    },
+    {
+      "id": "bloom",
+      "label": "Bloom / Glow"
+    },
+    {
+      "id": "chroma",
+      "label": "Chromatic Aberration"
+    },
+    {
+      "id": "glitch",
+      "label": "Glitch"
+    },
+    {
+      "id": "shake",
+      "label": "Kamerawackeln"
+    },
+    {
+      "id": "lightleak",
+      "label": "Light Leak"
+    },
+    {
+      "id": "zeitlupe",
+      "label": "Zeitlupe (Clip wird 2× so lang)"
+    },
+    {
+      "id": "speedramp",
+      "label": "Speed-Ramp (1,5× lang)"
+    },
+    {
+      "id": "ueberbelichtet",
+      "label": "Überbelichtet"
+    },
+    {
+      "id": "noir",
+      "label": "Noir (S/W, hart)"
+    },
+    {
+      "id": "warm",
+      "label": "Warm-Look"
+    },
+    {
+      "id": "cold",
+      "label": "Kalt-Look"
+    },
+    {
+      "id": "sharpen",
+      "label": "Scharfzeichnung"
+    },
+    {
+      "id": "cinekontrast",
+      "label": "Cine-Kontrast"
+    }
+  ],
+  "fade": {
+    "in": 1.2,
+    "out": 2.5,
+    "color": "#000000"
+  },
+  "formats": [
+    {
+      "id": "youtube",
+      "label": "YouTube Video",
+      "w": 1920,
+      "h": 1080,
+      "ratio": "16:9",
+      "max": 0,
+      "hint": "quer klassisch"
+    },
+    {
+      "id": "ytshort",
+      "label": "YouTube Short",
+      "w": 1080,
+      "h": 1920,
+      "ratio": "9:16",
+      "max": 60,
+      "hint": "hochkant, max 60 s"
+    },
+    {
+      "id": "tiktok",
+      "label": "TikTok",
+      "w": 1080,
+      "h": 1920,
+      "ratio": "9:16",
+      "max": 180,
+      "hint": "hochkant"
+    },
+    {
+      "id": "reels",
+      "label": "Instagram Reel",
+      "w": 1080,
+      "h": 1920,
+      "ratio": "9:16",
+      "max": 90,
+      "hint": "hochkant"
+    },
+    {
+      "id": "fbreel",
+      "label": "Facebook Reel",
+      "w": 1080,
+      "h": 1920,
+      "ratio": "9:16",
+      "max": 90,
+      "hint": "hochkant"
+    },
+    {
+      "id": "fbfeed",
+      "label": "Facebook Feed",
+      "w": 1080,
+      "h": 1080,
+      "ratio": "1:1",
+      "max": 0,
+      "hint": "quadratisch"
+    },
+    {
+      "id": "x",
+      "label": "X / Twitter",
+      "w": 1280,
+      "h": 720,
+      "ratio": "16:9",
+      "max": 0,
+      "hint": "quer kompakt"
+    },
+    {
+      "id": "podcastclip",
+      "label": "Podcast-Clip",
+      "w": 1080,
+      "h": 1080,
+      "ratio": "1:1",
+      "max": 0,
+      "hint": "quadratisch"
+    }
+  ],
+  "posting": {
+    "youtube": {
+      "label": "YouTube",
+      "endpoint": "https://n8n.example.com/webhook/post",
+      "open": "https://www.youtube.com/upload"
+    },
+    "tiktok": {
+      "label": "TikTok",
+      "endpoint": "",
+      "open": "https://www.tiktok.com/upload"
+    },
+    "instagram": {
+      "label": "Instagram",
+      "endpoint": "",
+      "open": "https://www.instagram.com/"
+    },
+    "facebook": {
+      "label": "Facebook",
+      "endpoint": "",
+      "open": "https://www.facebook.com/reels/create/"
+    },
+    "x": {
+      "label": "X / Twitter",
+      "endpoint": "",
+      "open": "https://x.com/compose/post"
+    },
+    "custom": {
+      "label": "Eigener Link / n8n-Webhook",
+      "endpoint": ""
+    }
+  },
+  "vibes": [
+    {
+      "id": "rnb",
+      "label": "R&B",
+      "kind": "musik",
+      "pace": 8,
+      "beat": true,
+      "transition": "dissolve",
+      "effect": "bloom",
+      "camera": {
+        "movement": "dolly",
+        "angle": "low",
+        "lens": "50mm",
+        "light": "neon"
+      },
+      "hint": "smooth, warm, langsame Kamerafahrten, weiche Übergänge, Glow"
+    },
+    {
+      "id": "pop",
+      "label": "Pop",
+      "kind": "musik",
+      "pace": 6,
+      "beat": true,
+      "transition": "crossfade",
+      "effect": "bloom",
+      "camera": {
+        "movement": "pan",
+        "angle": "eye-level",
+        "lens": "35mm",
+        "light": "studio"
+      },
+      "hint": "bunt, energetisch, Schnitte im Beat, helle Looks"
+    },
+    {
+      "id": "techno",
+      "label": "Techno",
+      "kind": "musik",
+      "pace": 4,
+      "beat": true,
+      "transition": "glitch",
+      "effect": "glitch",
+      "camera": {
+        "movement": "handheld",
+        "angle": "dutch",
+        "lens": "24mm",
+        "light": "neon"
+      },
+      "hint": "dunkel, Stroboskop, industriell, harte Schnitte auf den Beat"
+    },
+    {
+      "id": "drill",
+      "label": "Drill",
+      "kind": "musik",
+      "pace": 6,
+      "beat": true,
+      "transition": "cut",
+      "effect": "filmkorn",
+      "camera": {
+        "movement": "handheld",
+        "angle": "low",
+        "lens": "24mm",
+        "light": "hart"
+      },
+      "hint": "roh, grauer Drill-Look, aggressive Schnitte, Slow-Mo-Snippets"
+    },
+    {
+      "id": "rap",
+      "label": "Rap / Hip-Hop",
+      "kind": "musik",
+      "pace": 6,
+      "beat": true,
+      "transition": "cut",
+      "effect": "filmkorn",
+      "camera": {
+        "movement": "tracking",
+        "angle": "low",
+        "lens": "35mm",
+        "light": "nacht"
+      },
+      "hint": "urban, Straße, harte Cuts, Performance-Nahschnitte"
+    },
+    {
+      "id": "trap",
+      "label": "Trap",
+      "kind": "musik",
+      "pace": 5,
+      "beat": true,
+      "transition": "flash",
+      "effect": "speedramp",
+      "camera": {
+        "movement": "zoom",
+        "angle": "dutch",
+        "lens": "24mm",
+        "light": "neon"
+      },
+      "hint": "Speed-Ramps, Neon, dichte Cuts"
+    },
+    {
+      "id": "rock",
+      "label": "Rock",
+      "kind": "musik",
+      "pace": 5,
+      "beat": true,
+      "transition": "cut",
+      "effect": "shake",
+      "camera": {
+        "movement": "handheld",
+        "angle": "low",
+        "lens": "24mm",
+        "light": "gegenlicht"
+      },
+      "hint": "Bühne, Gegenlicht, Kamerawackeln, Live-Energie"
+    },
+    {
+      "id": "edm",
+      "label": "EDM",
+      "kind": "musik",
+      "pace": 4,
+      "beat": true,
+      "transition": "zoom",
+      "effect": "lightleak",
+      "camera": {
+        "movement": "crane",
+        "angle": "high",
+        "lens": "18mm",
+        "light": "neon"
+      },
+      "hint": "Festival, Lichtblitze, Drohnen-Sicht, Build-ups"
+    },
+    {
+      "id": "afrobeats",
+      "label": "Afrobeats",
+      "kind": "musik",
+      "pace": 6,
+      "beat": true,
+      "transition": "crossfade",
+      "effect": "lightleak",
+      "camera": {
+        "movement": "orbit",
+        "angle": "eye-level",
+        "lens": "35mm",
+        "light": "golden-hour"
+      },
+      "hint": "sonnig, farbenfroh, tanzend, weiche Übergänge"
+    },
+    {
+      "id": "lofi",
+      "label": "Lo-Fi",
+      "kind": "musik",
+      "pace": 10,
+      "beat": true,
+      "transition": "dissolve",
+      "effect": "filmkorn",
+      "camera": {
+        "movement": "statisch",
+        "angle": "eye-level",
+        "lens": "50mm",
+        "light": "kerzen"
+      },
+      "hint": "ruhig, Filmkorn, warm, lange Einstellungen"
+    },
+    {
+      "id": "nachrichten",
+      "label": "Nachrichten",
+      "kind": "faceless",
+      "pace": 8,
+      "beat": false,
+      "transition": "cut",
+      "effect": "letterbox",
+      "camera": {
+        "movement": "statisch",
+        "angle": "eye-level",
+        "lens": "50mm",
+        "light": "studio"
+      },
+      "hint": "seriöses News-Setting, Lower-Third-Optik, neutrales Studiolicht, klare Cuts"
+    },
+    {
+      "id": "trailer",
+      "label": "Trailer",
+      "kind": "faceless",
+      "pace": 5,
+      "beat": false,
+      "transition": "fade-black",
+      "effect": "vignette",
+      "camera": {
+        "movement": "push-in",
+        "angle": "low",
+        "lens": "35mm",
+        "light": "gegenlicht"
+      },
+      "hint": "episch, Fade-to-Black-Schnitte, dramatische Zooms, Spannungsbogen"
+    },
+    {
+      "id": "teaser",
+      "label": "Teaser",
+      "kind": "faceless",
+      "pace": 3,
+      "beat": false,
+      "transition": "flash",
+      "effect": "glitch",
+      "camera": {
+        "movement": "whip-pan",
+        "angle": "dutch",
+        "lens": "24mm",
+        "light": "hart"
+      },
+      "hint": "kurz, knackig, Blitze, Tempo, offene Fragen"
+    },
+    {
+      "id": "motivation",
+      "label": "Motivation",
+      "kind": "faceless",
+      "pace": 8,
+      "beat": false,
+      "transition": "dissolve",
+      "effect": "bloom",
+      "camera": {
+        "movement": "crane",
+        "angle": "high",
+        "lens": "35mm",
+        "light": "golden-hour"
+      },
+      "hint": "aufsteigende Fahrten, Sonnenaufgang, weiche Überblendungen, Wärme"
+    },
+    {
+      "id": "doku",
+      "label": "Doku",
+      "kind": "faceless",
+      "pace": 10,
+      "beat": false,
+      "transition": "crossfade",
+      "effect": "vignette",
+      "camera": {
+        "movement": "tracking",
+        "angle": "eye-level",
+        "lens": "35mm",
+        "light": "nacht"
+      },
+      "hint": "ruhige Beobachtung, natürliches Licht, lange Einstellungen"
+    },
+    {
+      "id": "podcast",
+      "label": "Podcast-Clip",
+      "kind": "faceless",
+      "pace": 12,
+      "beat": false,
+      "transition": "cut",
+      "effect": "",
+      "camera": {
+        "movement": "statisch",
+        "angle": "eye-level",
+        "lens": "50mm",
+        "light": "softbox"
+      },
+      "hint": "cleanes Studio, statisch, Fokus aufs Gesagte"
+    }
+  ],
+  "usecases": [
+    {
+      "id": "musikvideo",
+      "label": "🎵 Musikvideo",
+      "desc": "Genre-Vibe + Cast mit Face-Lock + Lipsync + BPM-Schnitt",
+      "preset": {
+        "vibe": "rap",
+        "lipsync": "musik"
+      }
+    },
+    {
+      "id": "faceless",
+      "label": "🎬 Faceless Content",
+      "desc": "Nachrichten, Trailer, Teaser, Motivation — ohne Personen",
+      "preset": {
+        "vibe": "nachrichten",
+        "lipsync": "news"
+      }
+    },
+    {
+      "id": "text2film",
+      "label": "📝 Textdatei → Film",
+      "desc": "Drehbuch hochladen, Auto-Setup, Bilder, fertiger Film",
+      "preset": {
+        "focus": "text"
+      }
+    },
+    {
+      "id": "shorts",
+      "label": "📱 Shorts-Produktion",
+      "desc": "TikTok / Reels / Shorts in 9:16 inkl. Posting",
+      "preset": {
+        "format": "tiktok",
+        "vibe": "pop"
+      }
+    },
+    {
+      "id": "langfilm",
+      "label": "🎞 High-End Long Video",
+      "desc": "100 × 15 s, Übergänge, Effekte, Fade — ohne Limit",
+      "preset": {
+        "format": "youtube"
+      }
+    },
+    {
+      "id": "personas",
+      "label": "🎭 Persona- & Cast-Studio",
+      "desc": "Künstler langfristig sichern: gleiches Gesicht, gleiche Stimme",
+      "preset": {
+        "focus": "cast"
+      }
+    }
+  ],
+  "suites": [
+    {
+      "id": "shortgpt",
+      "label": "ShortGPT",
+      "meta": "8.2k ★ · MIT",
+      "usecase": "Kanal-Automation (Shorts/TikTok)",
+      "chain": "Skript → Voice → Footage → Schnitt → Upload",
+      "repo": "https://github.com/RayVentura/ShortGPT",
+      "api_hint": "http://localhost:8000/api",
+      "bind": "shortgpt_api"
+    },
+    {
+      "id": "facefusion",
+      "label": "Facefusion",
+      "meta": "31k ★",
+      "usecase": "Face-Lock / Face-Swap-Provider",
+      "chain": "Gesicht-Referenz → konsistente Frames",
+      "repo": "https://github.com/facefusion/facefusion",
+      "api_hint": "http://localhost:7860",
+      "bind": "facefusion_api"
+    },
+    {
+      "id": "latentsync",
+      "label": "LatentSync (ByteDance)",
+      "meta": "6.4k ★ · Apache",
+      "usecase": "Lipsync",
+      "chain": "Audio + Frame → Lippenbewegung",
+      "repo": "https://github.com/bytedance/LatentSync",
+      "api_hint": "http://localhost:8010",
+      "bind": "latentsync_api"
+    },
+    {
+      "id": "whisper",
+      "label": "Whisper / whisperflow",
+      "meta": "Transkript",
+      "usecase": "Untertitel + Audio-Analyse",
+      "chain": "Audio → Text / SRT",
+      "repo": "https://github.com/openai/whisper",
+      "api_hint": "http://localhost:9000",
+      "bind": "whisper_api"
+    },
+    {
+      "id": "n8n",
+      "label": "n8n (dein Server)",
+      "meta": "213k ★",
+      "usecase": "Posting + Automation",
+      "chain": "Package → Webhook → Plattform-Upload",
+      "repo": "https://github.com/n8n-io/n8n",
+      "api_hint": "https://…/webhook/…",
+      "bind": "n8n_webhook"
+    },
+    {
+      "id": "ytpipe",
+      "label": "youtube-shorts-pipeline",
+      "meta": "2.4k ★ · MIT",
+      "usecase": "News → Short-Kette",
+      "chain": "News → Skript → Visuals → Voice → Captions → Upload",
+      "repo": "https://github.com/rushindrasinha/youtube-shorts-pipeline",
+      "api_hint": "http://localhost:8080",
+      "bind": "ytpipe_api"
+    },
+    {
+      "id": "wav2lip",
+      "label": "sd-wav2lip-uhq",
+      "meta": "1.4k ★ · Apache",
+      "usecase": "Lipsync (A1111)",
+      "chain": "Audio → Lippenbewegung",
+      "repo": "https://github.com/numz/sd-wav2lip-uhq",
+      "api_hint": "http://localhost:7861",
+      "bind": "wav2lip_api"
+    },
+    {
+      "id": "acestep",
+      "label": "ACE-Step / ace-step-ui",
+      "meta": "15.6k ★ · MIT",
+      "usecase": "Musik-Generierung",
+      "chain": "Prompt → Song → Video-Tonspur",
+      "repo": "https://github.com/ace-step/ACE-Step",
+      "api_hint": "http://localhost:8001",
+      "bind": "acestep_api"
+    },
+    {
+      "id": "brightbean",
+      "label": "brightbean-studio",
+      "meta": "2.7k ★ · AGPL",
+      "usecase": "Social-Scheduler",
+      "chain": "Post planen → publishen",
+      "repo": "https://github.com/brightbeanxyz/brightbean-studio",
+      "api_hint": "http://localhost:3300",
+      "bind": "brightbean_api"
+    },
+    {
+      "id": "hermes",
+      "label": "Hermes-Agent (dein Server)",
+      "meta": "268k ★ · MIT",
+      "usecase": "Brain / Agent-Brücke",
+      "chain": "Prompt → Agent → Content-Kette",
+      "repo": "https://github.com/NousResearch/hermes-agent",
+      "api_hint": "http://localhost:8080/v1",
+      "bind": "hermes_api"
+    },
+    {
+      "id": "opencut",
+      "label": "OpenCut",
+      "meta": "100k ★ · MIT",
+      "usecase": "Profi-Editor (CapCut-Alternative)",
+      "chain": "Timeline → Schnitt → Export",
+      "repo": "https://github.com/OpenCut-app/OpenCut",
+      "api_hint": "(Editor-Bridge)",
+      "bind": "opencut_api"
+    },
+    {
+      "id": "shorts",
+      "label": "AI-Youtube-Shorts-Generator",
+      "meta": "6.7k ★ · MIT",
+      "usecase": "Long → Shorts (Opus-Clip-Alternative)",
+      "chain": "Long-Video → Highlights → Short mit Captions",
+      "repo": "https://github.com/Anil-matcha/AI-Youtube-Shorts-Generator",
+      "api_hint": "http://localhost:8090",
+      "bind": "shortsgen_api"
+    },
+    {
+      "id": "soundbox",
+      "label": "soundbox",
+      "meta": "304 ★ · MIT",
+      "usecase": "Musik + Sound-Effekte (Suno/ElevenLabs-Alt)",
+      "chain": "Prompt → SFX/Song → Tonspur",
+      "repo": "https://github.com/HamSanders/soundbox",
+      "api_hint": "http://localhost:8100",
+      "bind": "soundbox_api"
+    },
+    {
+      "id": "google",
+      "label": "Google Drive / Galerie",
+      "meta": "Import · Vorlagen-Material",
+      "usecase": "Material & Vorlagen easy setup (Drive, Spaces, Galerie)",
+      "chain": "Drive/Spaces → Bridge-Endpoint → Referenzen/Vorlagen",
+      "repo": "https://drive.google.com",
+      "api_hint": "Bridge-Endpoint der {files:[{name,url}]} liefert",
+      "bind": "google_drive"
+    }
+  ],
+  "gpus": [
+    {
+      "id": "hf",
+      "label": "Hugging Face (Inference / ZeroGPU)",
+      "meta": "Token via HF_TOKEN",
+      "usecase": "Bild/Video-Modelle (LTX, Wan, Hunyuan)",
+      "chain": "Prompt → HF-Modell → Frame/Clip",
+      "repo": "https://huggingface.co",
+      "api_hint": "https://api-inference.huggingface.co",
+      "bind": "hf_api"
+    },
+    {
+      "id": "replicate",
+      "label": "Replicate",
+      "meta": "GPU-Cloud · Pay-per-Run",
+      "usecase": "Modelle als API",
+      "chain": "Prompt → Modell → Media",
+      "repo": "https://replicate.com",
+      "api_hint": "https://api.replicate.com/v1",
+      "bind": "replicate_api"
+    },
+    {
+      "id": "runpod",
+      "label": "RunPod",
+      "meta": "GPU-Pods + Serverless",
+      "usecase": "Eigene GPU-Endpoints",
+      "chain": "Endpoint → Modell → Media",
+      "repo": "https://www.runpod.io",
+      "api_hint": "https://api.runpod.ai/v2",
+      "bind": "runpod_api"
+    },
+    {
+      "id": "vast",
+      "label": "Vast.ai",
+      "meta": "GPU-Marktplatz",
+      "usecase": "Günstige GPU-Mieten",
+      "chain": "Instance → API → Render",
+      "repo": "https://vast.ai",
+      "api_hint": "https://console.vast.ai/api/v0",
+      "bind": "vast_api"
+    },
+    {
+      "id": "modal",
+      "label": "Modal",
+      "meta": "Serverless GPU",
+      "usecase": "Skalierende GPU-Jobs",
+      "chain": "Function → GPU → Output",
+      "repo": "https://modal.com",
+      "api_hint": "https://api.modal.com",
+      "bind": "modal_api"
+    },
+    {
+      "id": "lightning",
+      "label": "Lightning AI",
+      "meta": "GPU-Cloud + Studios",
+      "usecase": "Training & Inference",
+      "chain": "Studio → GPU → Media",
+      "repo": "https://lightning.ai",
+      "api_hint": "https://lightning.ai/api",
+      "bind": "lightning_api"
+    },
+    {
+      "id": "notebook",
+      "label": "Kaggle / Colab Notebook",
+      "meta": "Free GPU",
+      "usecase": "Notebook-Bridge (easy Setup)",
+      "chain": "Notebook → Job → Ergebnis",
+      "repo": "https://www.kaggle.com/code",
+      "api_hint": "Notebook-/Bridge-URL",
+      "bind": "notebook_api"
+    },
+    {
+      "id": "eigenegpu",
+      "label": "Eigene GPU-Server",
+      "meta": "Deine 5 Server",
+      "usecase": "Selbst gehostet · volle Kontrolle",
+      "chain": "Dein Endpoint → Modell → Media",
+      "repo": "",
+      "api_hint": "http://dein-server:port/v1",
+      "bind": "eigene_gpu"
+    },
+    {
+      "id": "ollama",
+      "label": "Ollama (lokal)",
+      "meta": "Local LLM / Brain",
+      "usecase": "Brain + Text + Ideen",
+      "chain": "Prompt → Ollama → Text",
+      "repo": "https://ollama.com",
+      "api_hint": "http://localhost:11434",
+      "bind": "ollama_api"
+    }
+  ],
+  "bindings": {
+    "ffmpeg": {
+      "path": "/home/user/tools/ffmpeg"
+    },
+    "svg2png": {},
+    "cloud_export": {
+      "endpoint": "",
+      "token": ""
+    },
+    "n8n_webhook": {
+      "endpoint": "",
+      "token": ""
+    },
+    "whisper_api": {
+      "endpoint": "",
+      "token": ""
+    }
+  },
+  "providers": {
+    "image": {
+      "type": "placeholder",
+      "label": "Bild-Generator (Text→Bild)",
+      "endpoint": "",
+      "model": "Lightricks/LTX-Video",
+      "hf_token_env": "HF_TOKEN",
+      "token": ""
+    },
+    "video": {
+      "type": "preview",
+      "label": "Video-Export (Bild→Video)",
+      "endpoint": "",
+      "ffmpeg": true
+    },
+    "whisper": {
+      "label": "Whisper / whisperflow (Audio-Analyse + Transkript)",
+      "endpoint": "",
+      "model": "whisper-1",
+      "token": ""
+    },
+    "voice": {
+      "label": "Eigene Stimme / TTS einspeisen",
+      "endpoint": "",
+      "voice": "default",
+      "token": ""
+    },
+    "lipsync": {
+      "label": "Lipsync-Service (optional)",
+      "endpoint": "",
+      "token": ""
+    },
+    "llm": {
+      "label": "KI-Text / LLM (Drehbuch, Übersetzung)",
+      "endpoint": "",
+      "model": "",
+      "token": ""
+    }
+  },
+  "brand_kit": {
+    "color": "#ff7a00",
+    "color2": "#101010",
+    "logo": "CREEDSTREETSTUDIO47",
+    "slogan": "Content Creation Factory"
+  }
+}
