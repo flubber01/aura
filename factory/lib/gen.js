@@ -84,7 +84,8 @@ function buildPrompt(sc, project, cfg) {
 }
 
 // ---- SVG film frame (deterministic per scene+photo) ----
-function makePicSVG(scene, idx, style, cam, w, h) {
+function makePicSVG(scene, idx, style, cam, w, h, opts) {
+  opts = opts || {};
   w = w || 1280; h = h || 720;
   const r = rng(hash32((scene.id || 's') + '#' + idx + '#' + (style.id || '')));
   const [c1, c2, c3] = style.palette;
@@ -134,13 +135,10 @@ function makePicSVG(scene, idx, style, cam, w, h) {
   const look = scene.look || scene.what || '';
   const where = [scene.where, scene.when].filter(Boolean).join(' · ');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-<defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
-<radialGradient id="glow"><stop offset="0" stop-color="${c3}" stop-opacity="0.9"/><stop offset="1" stop-color="${c3}" stop-opacity="0"/></radialGradient>
-<radialGradient id="vig"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.55"/></radialGradient>
-</defs>
-<rect width="${w}" height="${h}" fill="url(#sky)"/>
+  // Echtes KI-Bild (Provider) → Vollbild eingebettet; sonst generierte Kunst
+  const bg = opts.photoData
+    ? `<image x="0" y="0" width="${w}" height="${h}" href="${opts.photoData}" preserveAspectRatio="xMidYMid slice"/>`
+    : `<rect width="${w}" height="${h}" fill="url(#sky)"/>
 <g transform="${tf}">
 ${rays}
 <circle cx="${sunX}" cy="${sunY}" r="${sunR * 3}" fill="url(#glow)"/>
@@ -149,7 +147,16 @@ ${rays}
 ${towers}
 <rect x="-60" y="${horizon}" width="${w + 120}" height="${h}" fill="${c1}" opacity="0.92"/>
 <polygon points="0,${h} ${Math.round(w * 0.32)},${horizon + Math.round(h * 0.06)} ${Math.round(w * 0.62)},${h}" fill="${c2}" opacity="0.35"/>
-</g>
+</g>`;
+  const brandColor = opts.brandColor || '#d4af37';
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="${c3}" stop-opacity="0.9"/><stop offset="1" stop-color="${c3}" stop-opacity="0"/></radialGradient>
+<radialGradient id="vig"><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.55"/></radialGradient>
+</defs>
+${bg}
 <rect width="${w}" height="${h}" fill="url(#vig)"/>
 <rect x="0" y="0" width="${w}" height="${Math.round(h * 0.055)}" fill="#000"/>
 <rect x="0" y="${h - Math.round(h * 0.055)}" width="${w}" height="${Math.round(h * 0.055)}" fill="#000"/>
@@ -161,12 +168,50 @@ ${towers}
 <text x="${w - 28}" y="${h - 52}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="18" opacity="0.75">${esc(fxLine)}</text>
 ${scene._capText ? `<rect x="0" y="${h - Math.round(h * 0.155)}" width="${w}" height="${Math.round(h * 0.09)}" fill="#000" opacity="0.55"/><text x="${Math.round(w / 2)}" y="${h - Math.round(h * 0.092)}" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="${Math.round(h * 0.036)}">${esc(String(scene._capText).slice(0, 90))}</text>` : ''}
 <text x="${w - 28}" y="${h - 26}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="22" opacity="0.85">${esc(idx >= (scene._baseN || 3) ? 'B-ROLL ' + (idx - (scene._baseN || 3) + 1) : (ROLES[idx] || ('PHOTO ' + (idx + 1))))} · ${idx + 1}/${scene._totalN || photoCount(scene, { scene_sec: { photos: 2 } })}</text>
-<text x="${w - 28}" y="${h - 12}" text-anchor="end" fill="#d4af37" font-family="Arial, sans-serif" font-size="15" opacity="0.65">${esc(scene._brand || '')}</text>
+<text x="${w - 28}" y="${h - 12}" text-anchor="end" fill="${brandColor}" font-family="Arial, sans-serif" font-size="15" opacity="0.65">${esc(scene._brand || '')}</text>
 </svg>`;
 }
 
 // ---- pic generation (Text→Bild) ----
-function generatePics(project, filesDir, cfg, opts) {
+// Echte Bild-KI: wenn ein Bild-Provider gebunden ist, werden echte Fotos generiert
+// und Vollbild in die Frames eingebettet — sonst generierte Placeholder-Kunst.
+async function tryGenImage(cfg, prompt, w, h) {
+  const p = (cfg.providers && cfg.providers.image) || {};
+  if (!p.endpoint || p.type === 'placeholder') return null;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 90000);
+    const headers = { 'Content-Type': 'application/json' };
+    if (p.token) headers['Authorization'] = 'Bearer ' + p.token;
+    const r = await fetch(p.endpoint, {
+      method: 'POST', headers, signal: ctrl.signal,
+      body: JSON.stringify({ prompt, negative_prompt: 'blurry, low quality, text, watermark', width: w, height: h, model: p.model || undefined })
+    });
+    clearTimeout(t);
+    if (!r.ok) return null;
+    const ct = r.headers.get('content-type') || '';
+    if (ct.startsWith('image/')) {
+      const buf = Buffer.from(await r.arrayBuffer());
+      return 'data:' + ct + ';base64,' + buf.toString('base64');
+    }
+    const j = await r.json().catch(() => ({}));
+    let b64 = j.image || j.b64 || j.b64_json || (j.images && j.images[0]) || (j.data && j.data[0] && (j.data[0].b64_json || j.data[0].url)) || '';
+    b64 = String(b64 || '');
+    if (!b64) return null;
+    if (b64.startsWith('data:')) return b64;
+    if (b64.startsWith('http')) {
+      const rr = await fetch(b64, { signal: AbortSignal.timeout(30000) });
+      if (!rr.ok) return null;
+      const buf = Buffer.from(await rr.arrayBuffer());
+      return 'data:image/png;base64,' + buf.toString('base64');
+    }
+    return 'data:image/png;base64,' + b64.replace(/^base64,/, '');
+  } catch (e) {
+    return null; // Placeholder bleibt — nie abbrechen
+  }
+}
+
+async function generatePics(project, filesDir, cfg, opts) {
   opts = opts || {};
   const variant = opts.variant === 'B' ? 'B' : 'A';
   const presetId = variant === 'B' ? (opts.styleB || (project.style && project.style.preset)) : (project.style && project.style.preset);
@@ -182,9 +227,12 @@ function generatePics(project, filesDir, cfg, opts) {
   const h = Math.max(180, Math.min(2560, parseInt(res[1], 10) || 720));
   const broll = variant === 'B' ? 0 : (parseInt(project.broll, 10) || 0);
   const burn = !!(project.captions && project.captions.burn);
+  const brandColor = (cfg && cfg.brand_kit && cfg.brand_kit.color) || '#d4af37';
 
   let made = 0;
-  (project.scenes || []).forEach((sc, i) => {
+  const scenes = project.scenes || [];
+  for (let i = 0; i < scenes.length; i++) {
+    const sc = scenes[i];
     sc.n = i + 1;
     sc._brand = (cfg && cfg.branding) || 'AURA 2.0';
     sc._captions = burn;
@@ -200,7 +248,9 @@ function generatePics(project, filesDir, cfg, opts) {
     for (let k = 0; k < n; k++) {
       sc._capText = burn ? (caps[k] || '') : '';
       const fname = `${sc.id}_${k + 1}.svg`;
-      fs.writeFileSync(path.join(picsDir, fname), makePicSVG(sc, k, style, cam, w, h));
+      const prompt = [sc.what, sc.look, sc.where, sc.when, style.label, cam.movement, cam.lens, cam.light].filter(Boolean).join(', ');
+      const photoData = await tryGenImage(cfg, prompt, w, h);
+      fs.writeFileSync(path.join(picsDir, fname), makePicSVG(sc, k, style, cam, w, h, { photoData, brandColor }));
       list.push(fname);
       made++;
     }
@@ -211,7 +261,7 @@ function generatePics(project, filesDir, cfg, opts) {
       sc.photoCount = photoCount(sc, cfg);
       sc.pics = list;
     }
-  });
+  }
   project.production = project.production || {};
   if (variant !== 'B') {
     project.production.picsDone = made > 0;

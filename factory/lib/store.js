@@ -79,6 +79,7 @@ class Store {
             format: p.format || '',
             duration: (p.scenes || []).reduce((a, s) => a + (s.duration || 0), 0),
             shared: !!p.shared,
+            lastEditBy: p.lastEditBy || '',
             picsDone: !!(p.production && p.production.picsDone),
             videoDone: !!(p.production && p.production.videoDone)
           };
@@ -98,6 +99,7 @@ class Store {
   saveProject(user, p) {
     if (!p || !p.id) throw new Error('Projekt ohne ID');
     p.updated = Date.now();
+    p.lastEditBy = user;
     const d = path.join(this.userDir(user), 'projects');
     fs.mkdirSync(d, { recursive: true });
     const f = path.join(d, p.id + '.json');

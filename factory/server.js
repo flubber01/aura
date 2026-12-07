@@ -93,6 +93,7 @@ route('PUT', /^\/api\/factory\/cfg$/, async (req, res, m, url, auth) => {
   if (body.styles) CFG.styles = body.styles;
   if (body.camera) CFG.camera = body.camera;
   if (body.posting) CFG.posting = body.posting;
+  if (body.brand_kit) CFG.brand_kit = body.brand_kit;
   fs.writeFileSync(CFG_FILE, JSON.stringify(CFG, null, 2));
   json(res, 200, { ok: true, cfg: CFG });
 });
@@ -292,7 +293,7 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/generate-pics$/, async (req,
     variant: url.searchParams.get('variant') === 'B' ? 'B' : 'A',
     styleB: url.searchParams.get('styleB') || ''
   };
-  const out = gen.generatePics(proj, dir, CFG, opts);
+  const out = await gen.generatePics(proj, dir, CFG, opts);
   logMedia(proj, {
     type: opts.variant === 'B' ? 'picsB' : 'pics',
     label: (out.made || 0) + ' Bilder generiert (Variante ' + opts.variant + ')',
@@ -556,6 +557,157 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/thumbnail$/, async (req, res
   json(res, 200, { ok: true, thumb: 'thumb.svg', project: proj });
 });
 
+// ---------- Studio-Tools: Shorts-Serie · KI-Drehbuch · Cloud-Export · SRT-Übersetzung ----------
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/shorts-series$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const b = await readJSON(req);
+  const scenes = proj.scenes || [];
+  if (!scenes.length) return json(res, 400, { error: 'Keine Szenen vorhanden.' });
+  const per = Math.max(1, Math.min(4, Number(b.per) || 2));
+  const count = Math.max(1, Math.min(20, Number(b.count) || 5));
+  const made = [];
+  for (let s = 0; s < count; s++) {
+    const slice = scenes.slice(s * per, s * per + per);
+    if (!slice.length) break;
+    const np = store.newProject(auth.user, 'Short ' + (s + 1) + ' — ' + String(proj.name || '').slice(0, 40));
+    np.format = 'tiktok';
+    np.style = JSON.parse(JSON.stringify(proj.style || {}));
+    np.camera = JSON.parse(JSON.stringify(proj.camera || {}));
+    np.cameraPreset = proj.cameraPreset || '';
+    np.vibe = proj.vibe || '';
+    np.cast = JSON.parse(JSON.stringify(proj.cast || []));
+    np.enhance = proj.enhance;
+    np.fade = { in: 0.4, out: 1.2, color: (proj.fade && proj.fade.color) || '#000000' };
+    np.lipsync = JSON.parse(JSON.stringify(proj.lipsync || {}));
+    np.scenes = JSON.parse(JSON.stringify(slice)).map((sc, i) => {
+      sc.id = 's' + (i + 1);
+      sc.pics = [];
+      sc.picsB = [];
+      sc.files = [];
+      return sc;
+    });
+    store.saveProject(auth.user, np);
+    made.push({ id: np.id, name: np.name, scenes: np.scenes.length });
+  }
+  logMedia(proj, { type: 'shorts', label: made.length + ' Shorts-Projekt(e) abgeleitet (Auto-Shorts-Serie)' });
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, shorts: made });
+});
+
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/script-writer$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const b = await readJSON(req);
+  const topic = String(b.topic || '').slice(0, 200);
+  const n = Math.max(3, Math.min(15, Number(b.count) || 6));
+  if (!topic) return json(res, 400, { error: 'Thema eingeben.' });
+  let text = '';
+  let source = 'offline';
+  const llm = (CFG.providers && CFG.providers.llm) || {};
+  if (llm.endpoint) {
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (llm.token) headers['Authorization'] = 'Bearer ' + llm.token;
+      const r = await fetch(llm.endpoint, {
+        method: 'POST', headers, signal: AbortSignal.timeout(45000),
+        body: JSON.stringify({
+          model: llm.model || undefined,
+          prompt: 'Schreibe ein Drehbuch für ein kurzes Video zum Thema: ' + topic + '. Genau ' + n + ' Szenen, jede mit den Zeilen: Was: / Wann: / Wo: / Look: / Dauer: (Sekunden 4-12) / Kamera: (Bewegung Winkel Objektiv Licht). Nur das Drehbuch ausgeben.',
+          max_tokens: 1200
+        })
+      });
+      const j = await r.json().catch(() => ({}));
+      text = j.text || j.response || (j.choices && j.choices[0] && (j.choices[0].text || (j.choices[0].message && j.choices[0].message.content))) || '';
+      if (text) source = 'llm';
+    } catch (e) { /* Offline-Generator */ }
+  }
+  if (!text) {
+    const times = ['Nacht', 'Morgenlicht', 'Mittag', 'Golden Hour', 'Abend', 'Dämmerung'];
+    const places = ['Studio', 'Straße', 'Dachkante', 'Backstage', 'Innenstadt', 'Natur'];
+    const moods = ['dunkel, kontrastreich', 'warm, einladend', 'kalt, modern', 'bunt, energetisch', 'ruhig, episch', 'roh, authentisch'];
+    const cams = ['push-in low 35mm hard', 'orbit eye-level 35mm golden-hour', 'handheld eye-level 24mm studio', 'dolly low 50mm neon', 'statisch eye-level 85mm softbox', 'pull-out high 35mm golden-hour'];
+    const parts = [];
+    for (let i = 0; i < n; i++) {
+      parts.push([
+        'Was: ' + (i === 0 ? 'Hook — ' + topic : (i === n - 1 ? 'Finale & Call-to-Action: ' + topic : 'Kernaspekt ' + i + ': ' + topic)),
+        'Wann: ' + times[i % times.length],
+        'Wo: ' + places[i % places.length],
+        'Look: ' + moods[i % moods.length],
+        'Dauer: ' + (i === 0 ? 4 : 8),
+        'Kamera: ' + cams[i % cams.length]
+      ].join('\n'));
+    }
+    text = '# Drehbuch: ' + topic + '\n\n' + parts.join('\n\n');
+  }
+  json(res, 200, { ok: true, text: String(text).trim(), source });
+});
+
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/cloud-export$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const bridge = (CFG.bindings && CFG.bindings.cloud_export) || {};
+  if (!bridge.endpoint) return json(res, 400, { error: 'Kein Cloud-Export-Endpoint gebunden (⚙️ → Bindings → cloud_export). Erwartet POST {filename, data(base64)} — z. B. Dropbox-/Drive-Proxy oder n8n-Webhook.' });
+  const exportDir = path.join(store.projFileDir(auth.user, proj.id), 'export');
+  const mp4 = fs.existsSync(exportDir) ? fs.readdirSync(exportDir).find((f) => f.endsWith('_video.mp4')) : null;
+  if (!mp4) return json(res, 400, { error: 'Keine MP4 vorhanden — zuerst „Als MP4 rendern".' });
+  try {
+    const buf = fs.readFileSync(path.join(exportDir, mp4));
+    const headers = { 'Content-Type': 'application/json' };
+    if (bridge.token) headers['Authorization'] = 'Bearer ' + bridge.token;
+    const r = await fetch(bridge.endpoint, {
+      method: 'POST', headers, signal: AbortSignal.timeout(120000),
+      body: JSON.stringify({ action: 'upload', filename: mp4, project: proj.name, data: buf.toString('base64') })
+    });
+    if (!r.ok) return json(res, 402, { error: 'Cloud-Export: HTTP ' + r.status });
+    logMedia(proj, { type: 'cloud-export', label: 'MP4 in die Cloud exportiert (' + mp4 + ')' });
+    store.saveProject(auth.user, proj);
+    json(res, 200, { ok: true, file: mp4 });
+  } catch (e) {
+    json(res, 400, { error: 'Cloud-Export fehlgeschlagen: ' + e.message });
+  }
+});
+
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/translate-srt$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const b = await readJSON(req);
+  const lang = String(b.lang || 'en').slice(0, 12);
+  const srtPath = path.join(store.projFileDir(auth.user, proj.id), 'export', 'captions.srt');
+  if (!fs.existsSync(srtPath) || !fs.statSync(srtPath).size) return json(res, 400, { error: 'Keine captions.srt vorhanden — Szenen-Texte füllen und rendern.' });
+  const tr = (CFG.providers && (CFG.providers.translate || CFG.providers.llm)) || {};
+  if (!tr.endpoint) return json(res, 400, { error: 'Kein Übersetzungs-Endpoint gebunden (⚙️ → Provider → KI-Text/LLM).' });
+  try {
+    const srt = fs.readFileSync(srtPath, 'utf8');
+    const headers = { 'Content-Type': 'application/json' };
+    if (tr.token) headers['Authorization'] = 'Bearer ' + tr.token;
+    const r = await fetch(tr.endpoint, {
+      method: 'POST', headers, signal: AbortSignal.timeout(60000),
+      body: JSON.stringify({
+        model: tr.model || undefined,
+        prompt: 'Übersetze diese SRT-Untertitel nach ' + lang + '. Format exakt beibehalten (Nummern, Zeiten). Nur die übersetzte SRT ausgeben:\n\n' + srt.slice(0, 12000),
+        max_tokens: 3000
+      })
+    });
+    const j = await r.json().catch(() => ({}));
+    let out = j.text || j.response || (j.choices && j.choices[0] && (j.choices[0].text || (j.choices[0].message && j.choices[0].message.content))) || '';
+    out = String(out).replace(/```srt|```/g, '').trim();
+    if (!out) return json(res, 402, { error: 'Übersetzung lieferte keinen Text.' });
+    const outName = 'export/captions_' + lang + '.srt';
+    fs.writeFileSync(path.join(store.projFileDir(auth.user, proj.id), outName), out, 'utf8');
+    logMedia(proj, { type: 'translate', label: 'Untertitel übersetzt → ' + outName, file: outName });
+    store.saveProject(auth.user, proj);
+    json(res, 200, { ok: true, file: outName });
+  } catch (e) {
+    json(res, 400, { error: 'Übersetzung fehlgeschlagen: ' + e.message });
+  }
+});
+
 // ---------- Cloud-Import: Referenzen aus Dropbox / Drive / OneDrive / direkten Links ----------
 function resolveCloudUrl(u) {
   u = String(u || '').trim();
@@ -576,6 +728,8 @@ function resolveCloudUrl(u) {
       const m = u.match(/\/d\/([\w-]+)/) || u.match(/[?&]id=([\w-]+)/);
       if (m) return 'https://drive.google.com/uc?export=download&id=' + m[1];
     }
+    if (h === 'we.tl' || h === 'wetransfer.com') return url.toString(); // Redirect wird gefolgt
+    if (h === 'mediafire.com') return u.replace('/file/', '/file/'); // Direktlink im Share
     return url.toString();
   } catch (e) {
     return u;

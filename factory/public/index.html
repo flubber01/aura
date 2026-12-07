@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AURA 2.0 · Content Creation Factory — Video Studio</title>
+<meta name="theme-color" content="#0b0b0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -91,6 +94,8 @@
             <option value="854x480">854×480</option>
             <option value="1280x720" selected>1280×720</option>
             <option value="1920x1080">1920×1080</option>
+            <option value="2560x1440">2560×1440 (2K)</option>
+            <option value="3840x2160">3840×2160 (4K)</option>
           </select>
         </label>
         <label>FPS<span class="help" data-tip="Bilder pro Sekunde. 24 = Kino-Look, 30/60 = flüssiger (60 gut für Sport/Action).">?</span>
@@ -365,6 +370,7 @@
           <div id="sceneLabel"></div>
         </div>
         <div id="timeline"><div id="tlProgress"></div></div>
+        <div id="tlScenes"></div>
         <div class="row">
           <button id="btnPlay" class="primary">▶ Play<span class="help" data-tip="Spielt die Vorschau ab: Bilder als Film mit Effekten, Untertiteln und Timeline.">?</span></button>
           <button id="btnRestart" class="ghost">⏮<span class="help" data-tip="Spult die Vorschau an den Anfang zurück.">?</span></button>
@@ -388,6 +394,47 @@
         <div class="bar-wrap" id="renderBarWrap" style="display:none"><div id="renderBar"></div></div>
         <div id="renderDownload"></div>
       </div>
+
+      <details class="panel tool-box">
+        <summary>🧰 Studio-Tools <small>— KI-Drehbuch · Shorts-Serie · Übersetzung · Cloud-Export · Insights</small><span class="help" data-tip="Erweiterte Werkzeuge aufklappen: KI-Schreiben, Auto-Shorts, Mehrsprachigkeit, Cloud-Ablage und Auswertung.">?</span></summary>
+
+        <div class="tool-row">
+          <b>✨ KI-Drehbuch</b> — Thema rein, fertiges Szenen-Drehbuch raus
+          <div class="row">
+            <input id="topicInput" placeholder="Thema z. B. „Rap-Video über Aufstieg"" style="flex:1">
+            <select id="topicCount"><option>4</option><option selected>6</option><option>8</option><option>12</option></select>
+            <button id="btnScriptWriter" class="ghost">Drehbuch schreiben</button>
+          </div>
+          <div id="scriptInfo" class="mini"></div>
+        </div>
+
+        <div class="tool-row">
+          <b>📱 Auto-Shorts-Serie</b> — Long-Video → mehrere 9:16-Shorts als eigene Projekte
+          <div class="row">
+            <select id="shortsCount"><option>3</option><option selected>5</option><option>8</option><option>10</option></select>
+            <span class="mini">Shorts à</span>
+            <select id="shortsPer"><option selected>2</option><option>1</option><option>3</option></select>
+            <span class="mini">Szenen</span>
+            <button id="btnShortsSeries" class="ghost">Serie erzeugen</button>
+          </div>
+          <div id="shortsInfo" class="mini"></div>
+        </div>
+
+        <div class="tool-row">
+          <b>🌍 Untertitel übersetzen</b> — captions.srt in eine zweite Sprache
+          <div class="row">
+            <select id="srtLang"><option>en</option><option>fr</option><option>es</option><option>tr</option><option>ar</option><option>it</option><option>pl</option><option>ru</option></select>
+            <button id="btnTranslateSrt" class="ghost">SRT übersetzen</button>
+            <button id="btnCloudExport" class="ghost">☁️ MP4 in die Cloud legen</button>
+          </div>
+          <div id="toolInfo" class="mini"></div>
+        </div>
+
+        <div class="tool-row">
+          <b>📊 Insights</b> — Auswertung deiner Planung + Aktivität
+          <div id="insightsBox" class="mini"></div>
+        </div>
+      </details>
 
   </main>
 </section>
@@ -414,6 +461,18 @@
       <label>Eigene Stimme / TTS <input id="epVoice" placeholder="https://…"></label>
       <label>Lipsync-Service <input id="epLipsync" placeholder="https://…"></label>
       <label>HF-Modell / ZeroGPU <input id="epHF" placeholder="https://…"></label>
+      <label>KI-Text / LLM (Drehbuch, Übersetzung)<span class="help" data-tip="OpenAI-kompatibler Chat-/Completion-Endpoint — für KI-Drehbuch und Untertitel-Übersetzung. Ohne Endpoint nutzt das Studio den Offline-Generator.">?</span> <input id="epLLM" placeholder="https://…"></label>
+      <label>LLM-Modell <input id="epLLMModel" placeholder="z. B. gpt-4o-mini / llama-3"></label>
+    </div>
+
+    <div class="panel">
+      <h3>🎨 Brand-Kit<span class="help" data-tip="Eure Marken-Farbe, Logo-Text und Slogan — sitzen automatisch in Frames, Thumbnails und Exporten.">?</span></h3>
+      <div class="field-row">
+        <label>Akzentfarbe <input id="brandColor" type="color" value="#d4af37" style="width:70px"></label>
+        <label>Grundfarbe <input id="brandColor2" type="color" value="#0b0b0b" style="width:70px"></label>
+      </div>
+      <label>Logo-Text <input id="brandLogo" placeholder="CREEDSTREETSTUDIO47"></label>
+      <label>Slogan <input id="brandSlogan" placeholder="optional — z. B. „Content Creation Factory""></label>
     </div>
 
     <div class="panel">

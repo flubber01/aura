@@ -122,6 +122,15 @@ async function loadCfg() {
   $('#credWhisper').value = c.providers.whisper.token || '';
   $('#credVoice').value = c.providers.voice.token || '';
   $('#credLipsync').value = c.providers.lipsync.token || '';
+  if (c.providers.llm) {
+    $('#epLLM').value = c.providers.llm.endpoint || '';
+    $('#epLLMModel').value = c.providers.llm.model || '';
+  }
+  const bk = c.brand_kit || {};
+  $('#brandColor').value = bk.color || '#d4af37';
+  $('#brandColor2').value = bk.color2 || '#0b0b0b';
+  $('#brandLogo').value = bk.logo || '';
+  $('#brandSlogan').value = bk.slogan || '';
 }
 async function saveCfg() {
   const p = state.cfg.providers;
@@ -133,12 +142,22 @@ async function saveCfg() {
   p.whisper.token = $('#credWhisper').value.trim();
   p.voice.token = $('#credVoice').value.trim();
   p.lipsync.token = $('#credLipsync').value.trim();
+  p.llm = p.llm || {};
+  p.llm.endpoint = $('#epLLM').value.trim();
+  p.llm.model = $('#epLLMModel').value.trim();
+  const brand_kit = {
+    color: $('#brandColor').value,
+    color2: $('#brandColor2').value,
+    logo: $('#brandLogo').value.trim(),
+    slogan: $('#brandSlogan').value.trim(),
+  };
+  state.cfg.brand_kit = brand_kit;
   Object.entries(state.cfg.posting || {}).forEach(([k, v]) => {
     const inp = document.querySelector(`[data-postep="${k}"]`);
     if (inp) v.endpoint = inp.value.trim();
   });
   try {
-    await api('/cfg', { method: 'PUT', body: { providers: p, posting: state.cfg.posting } });
+    await api('/cfg', { method: 'PUT', body: { providers: p, posting: state.cfg.posting, brand_kit } });
     $('#cfgInfo').textContent = 'Endpoints gespeichert ✓';
     $('#cfgInfo').style.color = 'var(--ok)';
   } catch (e) {
@@ -290,7 +309,7 @@ function sceneCard(sc, i) {
     : `<a class="link" href="${fileUrl(f.file)}" target="_blank" title="${attr(f.name)}">📎 ${attr(f.name.slice(0, 16))}</a>`).join('');
   const empty = (sc.pics && sc.pics.length) ? '' : `<div class="no-pic">Foto ${pc}× — auf GENERATE PICS</div>`;
   return `
-<div class="scene-card" data-scene="${sc.id}">
+<div class="scene-card" data-scene="${sc.id}" draggable="true">
   <div class="scene-head">
     <div class="scene-num">${i + 1}</div>
     <div class="dur-wrap">
@@ -344,6 +363,50 @@ function renderScenes() {
   const scenes = state.project.scenes || [];
   $('#sceneList').innerHTML = scenes.map(sceneCard).join('');
   updateTotals();
+  renderTimeline();
+}
+function renderTimeline() {
+  const el = $('#tlScenes');
+  if (!el) return;
+  const scenes = state.project.scenes || [];
+  const total = scenes.reduce((a, s) => a + (s.duration || 0), 0) || 1;
+  el.innerHTML = scenes.map((s, i) => {
+    const w = Math.max(2, ((s.duration || 0) / total) * 100);
+    return `<div class="tl-block" style="flex:0 0 ${w}%" title="${attr((i + 1) + ' · ' + (s.what || '') + ' · ' + (s.duration || 0) + 's')}" data-tl="${s.id}">${i + 1}</div>`;
+  }).join('');
+}
+function relTime(t) {
+  if (!t) return '';
+  const d = Date.now() - t;
+  if (d < 60000) return 'gerade eben';
+  if (d < 3600000) return 'vor ' + Math.round(d / 60000) + ' Min';
+  if (d < 86400000) return 'vor ' + Math.round(d / 3600000) + ' h';
+  return 'vor ' + Math.round(d / 86400000) + ' T';
+}
+function renderInsights() {
+  const box = $('#insightsBox');
+  if (!box) return;
+  const items = allPlanItems();
+  const sent = items.filter((i) => i.status === 'sent').length;
+  const due = items.filter((i) => String(i.status || '').startsWith('due')).length;
+  const failed = items.filter((i) => String(i.status || '').startsWith('fehlgeschlagen')).length;
+  const projs = state.projects || [];
+  const pics = projs.reduce((a, p) => a + (p.scenes || 0), 0);
+  const done = projs.filter((p) => p.videoDone).length;
+  const byDay = {};
+  items.forEach((i) => {
+    if (!i.at) return;
+    const d = new Date(i.at);
+    const day = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()];
+    byDay[day] = (byDay[day] || 0) + 1;
+  });
+  const bestDay = Object.entries(byDay).sort((a, b) => b[1] - a[1])[0];
+  box.innerHTML = [
+    '📁 ' + projs.length + ' Projekte · ' + done + ' mit fertigem Video · ' + pics + ' Szenen gesamt',
+    '📅 Planung: ' + items.length + ' Postings · ' + sent + ' gesendet · ' + due + ' fällig · ' + failed + ' fehlgeschlagen',
+    bestDay ? '⭐ Dein stärkster Posting-Tag: ' + bestDay[0] + ' (' + bestDay[1] + ' Postings)' : '⭐ Noch keine Posting-Muster — Plane ein paar Termine, dann erscheinen Empfehlungen.',
+    (state.cfg.providers && state.cfg.providers.image && state.cfg.providers.image.endpoint) ? '🖼 Bild-KI: aktiv (echte Fotos)' : '🖼 Bild-KI: Placeholder — unter ⚙️ Provider binden für echte Fotos',
+  ].map((l) => '<div>' + l + '</div>').join('');
 }
 function updateTotals() {
   const scenes = state.project.scenes || [];
@@ -1684,7 +1747,7 @@ function projTile(p, owner) {
       ${p.videoDone ? '<span class="badge">🎬 fertig</span>' : (p.picsDone ? '<span class="badge">📸 Bilder</span>' : '')}
     </div>
     <b>${attr(p.name)}</b>
-    <div class="mini">${p.scenes || 0} Szenen · ${Math.round(p.duration || 0)}s${p.format ? ' · ' + attr(p.format) : ''}${owner ? ' · von ' + attr(owner) : ''}</div>
+    <div class="mini">${p.scenes || 0} Szenen · ${Math.round(p.duration || 0)}s${p.format ? ' · ' + attr(p.format) : ''}${owner ? ' · von ' + attr(owner) : ''}${p.updated ? ' · ' + relTime(p.updated) : ''}${p.lastEditBy && p.lastEditBy !== state.user ? ' · ' + attr(p.lastEditBy) : ''}</div>
     <div class="row" style="margin-top:8px">
       ${owner
         ? `<button class="ghost" data-copy="${p.id}" data-owner="${attr(owner)}">Als Kopie öffnen</button>`
@@ -1704,6 +1767,7 @@ async function renderProjDashboard() {
     const t = await api('/team').catch(() => ({ shared: [] }));
     $('#teamTiles').innerHTML = (t.shared || []).map((p) => projTile(p, p.owner)).join('') ||
       '<div class="mini">Keine geteilten Team-Projekte. Im Studio über „👥 Mit Team teilen" freigeben.</div>';
+    refreshPlanCache().then(() => { renderCalendar(); renderInsights(); }).catch(() => {});
   } catch (e) {
     $('#projTiles').innerHTML = '<div class="mini">Fehler: ' + attr(e.message) + '</div>';
   }
@@ -2104,6 +2168,113 @@ function bind() {
       info.textContent = e.message;
     }
   });
+  // Studio-Tools: KI-Drehbuch · Shorts-Serie · Übersetzung · Cloud-Export · Insights
+  $('#btnScriptWriter').addEventListener('click', async () => {
+    const info = $('#scriptInfo');
+    info.style.color = '';
+    info.textContent = 'Schreibe Drehbuch …';
+    try {
+      const r = await api(`/projects/${state.project.id}/script-writer`, {
+        method: 'POST',
+        body: { topic: $('#topicInput').value, count: Number($('#topicCount').value) },
+      });
+      $('#drehbuch').value = r.text;
+      state.project.drehbuch = r.text;
+      touch(true);
+      info.style.color = 'var(--ok)';
+      info.textContent = 'Drehbuch fertig (' + (r.source === 'llm' ? 'KI-Endpoint' : 'Offline-Generator') + ') — liegt im Drehbuch-Feld, jetzt „Drehbuch analysieren & Auto-Setup" drücken.';
+    } catch (e) {
+      info.style.color = 'var(--err)';
+      info.textContent = e.message;
+    }
+  });
+  $('#btnShortsSeries').addEventListener('click', async () => {
+    const info = $('#shortsInfo');
+    info.style.color = '';
+    info.textContent = 'Erzeuge Shorts-Serie …';
+    try {
+      const r = await api(`/projects/${state.project.id}/shorts-series`, {
+        method: 'POST',
+        body: { count: Number($('#shortsCount').value), per: Number($('#shortsPer').value) },
+      });
+      info.style.color = 'var(--ok)';
+      info.textContent = (r.shorts || []).length + ' Shorts-Projekte angelegt ✓ — im 🗂 Projekte-Dashboard öffnen.';
+      loadProjects();
+    } catch (e) {
+      info.style.color = 'var(--err)';
+      info.textContent = e.message;
+    }
+  });
+  $('#btnTranslateSrt').addEventListener('click', async () => {
+    const info = $('#toolInfo');
+    info.style.color = '';
+    info.textContent = 'Übersetze Untertitel …';
+    try {
+      const r = await api(`/projects/${state.project.id}/translate-srt`, {
+        method: 'POST',
+        body: { lang: $('#srtLang').value },
+      });
+      info.style.color = 'var(--ok)';
+      info.innerHTML = 'Übersetzt ✓ → <a class="link" href="' + fileUrl(r.file) + '" target="_blank">' + attr(r.file) + '</a>';
+    } catch (e) {
+      info.style.color = 'var(--err)';
+      info.textContent = e.message;
+    }
+  });
+  $('#btnCloudExport').addEventListener('click', async () => {
+    const info = $('#toolInfo');
+    info.style.color = '';
+    info.textContent = 'Lade MP4 in die Cloud …';
+    try {
+      const r = await api(`/projects/${state.project.id}/cloud-export`, { method: 'POST' });
+      info.style.color = 'var(--ok)';
+      info.textContent = '☁️ ' + r.file + ' wurde in die Cloud gelegt ✓';
+    } catch (e) {
+      info.style.color = 'var(--err)';
+      info.textContent = e.message;
+    }
+  });
+  // Drag & Drop: Szenen-Reihenfolge
+  let dragSceneId = null;
+  $('#sceneList').addEventListener('dragstart', (e) => {
+    const card = e.target.closest('[data-scene]');
+    if (!card) return;
+    dragSceneId = card.dataset.scene;
+    card.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  $('#sceneList').addEventListener('dragend', (e) => {
+    const card = e.target.closest('[data-scene]');
+    if (card) card.classList.remove('dragging');
+    document.querySelectorAll('.drop-target').forEach((el) => el.classList.remove('drop-target'));
+  });
+  $('#sceneList').addEventListener('dragover', (e) => {
+    e.preventDefault();
+    const card = e.target.closest('[data-scene]');
+    document.querySelectorAll('.drop-target').forEach((el) => el.classList.remove('drop-target'));
+    if (card && card.dataset.scene !== dragSceneId) card.classList.add('drop-target');
+  });
+  $('#sceneList').addEventListener('drop', (e) => {
+    e.preventDefault();
+    const card = e.target.closest('[data-scene]');
+    if (!card || !dragSceneId) return;
+    const from = (state.project.scenes || []).findIndex((s) => s.id === dragSceneId);
+    const to = (state.project.scenes || []).findIndex((s) => s.id === card.dataset.scene);
+    if (from < 0 || to < 0 || from === to) return;
+    const [moved] = state.project.scenes.splice(from, 1);
+    state.project.scenes.splice(to, 0, moved);
+    dragSceneId = null;
+    touch(true);
+    renderScenes();
+  });
+  // Timeline: Klick springt zur Szene
+  $('#tlScenes').addEventListener('click', (e) => {
+    const id = e.target.dataset && e.target.dataset.tl;
+    if (!id) return;
+    const card = document.querySelector('[data-scene="' + id + '"]');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  renderInsights();
   // Media Board
   $('#btnMediaBoard').addEventListener('click', () => openMediaBoard());
   $('#btnCloseMedia').addEventListener('click', () => { $('#mediaModal').hidden = true; });
