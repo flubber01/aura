@@ -211,6 +211,35 @@ main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   padding: 6px 9px; font-size: 11px; color: var(--acc2); overflow-x: auto; white-space: nowrap;
 }
 
+/* Startseite */
+#homeView { max-width: 1200px; margin: 0 auto; padding: 26px 22px 70px; }
+.home-hero {
+  background: linear-gradient(135deg, rgba(123, 92, 255, .16), rgba(34, 211, 238, .1));
+  border: 1px solid var(--line); border-radius: 20px; padding: 28px 30px; margin-bottom: 26px;
+}
+.home-hero h1 { margin: 0 0 8px; font-size: 26px; }
+.home-hero .sub { color: var(--dim); margin: 0 0 14px; }
+#homeView h2 { font-size: 17px; margin: 26px 2px 12px; }
+#homeView h2 small { color: var(--dim); font-weight: 400; font-size: 12.5px; }
+.home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+.home-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  padding: 16px 18px; display: flex; flex-direction: column; gap: 8px;
+}
+.home-card h4 { margin: 0; font-size: 15px; }
+.home-card .meta { color: var(--acc2); font-size: 11.5px; }
+.home-card .desc { color: var(--dim); font-size: 12.5px; min-height: 32px; }
+.home-card .chain {
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+  padding: 6px 9px; font-size: 11px; color: var(--acc2); overflow-x: auto; white-space: nowrap;
+}
+.home-card .row { margin: 6px 0 0; }
+.home-card input { padding: 7px 10px; font-size: 12px; }
+.status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line); display: inline-block; }
+.status-dot.ok { background: var(--ok); }
+.status-dot.err { background: var(--err); }
+.status-dot.warn { background: var(--warn); }
+
 .persona-card {
   background: var(--panel2); border: 1px solid var(--line); border-radius: 12px;
   padding: 10px 12px; margin: 8px 0; display: flex; flex-direction: column; gap: 7px;

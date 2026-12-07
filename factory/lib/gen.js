@@ -346,4 +346,31 @@ function renderScript(m) {
   return lines.join('\n') + '\n';
 }
 
-module.exports = { generatePics, buildVideo, photoCount, styleOf, makePicSVG };
+// ---- Thumbnail-Generator (native Funktion statt Repo) ----
+function makeThumbSVG(project, cfg) {
+  const style = styleOf(cfg, project.style && project.style.preset);
+  const [c1, c2, c3] = style.palette;
+  const fmt = (cfg.formats || []).find((f) => f.id === project.format) || { w: 1280, h: 720, label: '—', ratio: '16:9' };
+  const w = fmt.w, h = fmt.h;
+  const vibe = (cfg.vibes || []).find((v) => v.id === project.vibe);
+  const title = String(project.name || 'AURA 2.0').slice(0, 42);
+  const cast = (project.cast || []).map((c) => c.name).slice(0, 4).join(' · ');
+  const ts = Math.round(Math.min(w, h) * 0.09);
+  const bs = Math.round(Math.min(w, h) * 0.032);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
+<radialGradient id="g"><stop offset="0" stop-color="${c3}" stop-opacity="0.85"/><stop offset="1" stop-color="${c3}" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="${w}" height="${h}" fill="url(#bg)"/>
+<circle cx="${Math.round(w * 0.82)}" cy="${Math.round(h * 0.2)}" r="${Math.round(Math.min(w, h) * 0.45)}" fill="url(#g)"/>
+<rect x="0" y="0" width="${w}" height="${Math.round(h * 0.02)}" fill="${c3}" opacity="0.9"/>
+<rect x="0" y="${h - Math.round(h * 0.02)}" width="${w}" height="${Math.round(h * 0.02)}" fill="${c3}" opacity="0.9"/>
+<text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.42)}" fill="#ffffff" font-family="Arial, sans-serif" font-size="${ts}" font-weight="bold">${esc(title)}</text>
+<text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.52)}" fill="${c3}" font-family="Arial, sans-serif" font-size="${bs}">${esc([style.label, vibe ? vibe.label : '', fmt.label + ' ' + fmt.ratio].filter(Boolean).join('  ·  '))}</text>
+${cast ? `<text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.88)}" fill="#ffffff" font-family="Arial, sans-serif" font-size="${bs}" opacity="0.85">CAST: ${esc(cast)}</text>` : ''}
+<text x="${Math.round(w * 0.94)}" y="${Math.round(h * 0.88)}" text-anchor="end" fill="#ffffff" font-family="Arial, sans-serif" font-size="${bs}" opacity="0.7">AURA 2.0</text>
+</svg>`;
+}
+
+module.exports = { generatePics, buildVideo, photoCount, styleOf, makePicSVG, makeThumbSVG };

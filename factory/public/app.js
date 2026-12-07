@@ -50,13 +50,24 @@ async function doAuth(register) {
 }
 async function enterStudio() {
   $('#loginView').hidden = true;
-  $('#studioView').hidden = false;
-  $('#projBar').hidden = false;
+  $('#btnHome').hidden = false;
   $('#btnLogout').hidden = false;
   $('#userChip').textContent = '👤 ' + state.user;
   await loadCfg();
   await loadPersonas();
   await loadProjects();
+  showHome();
+}
+function showHome() {
+  $('#homeView').hidden = false;
+  $('#studioView').hidden = true;
+  $('#projBar').hidden = true;
+  renderHome();
+}
+function showStudio() {
+  $('#homeView').hidden = true;
+  $('#studioView').hidden = false;
+  $('#projBar').hidden = false;
 }
 function logout() {
   localStorage.removeItem('aura2_token');
@@ -540,6 +551,85 @@ async function doPost(key) {
   }
 }
 
+// ---------------- Startseite · Use Cases · Suiten · Easy Bind-In ----------------
+function renderHome() {
+  $('#usecaseGrid').innerHTML = (state.cfg.usecases || []).map((u) => `
+<div class="home-card">
+  <h4>${u.label}</h4>
+  <div class="desc">${u.desc || ''}</div>
+  <div class="row"><button class="primary" data-usecase="${u.id}">Öffnen</button></div>
+</div>`).join('');
+
+  const bnd = state.cfg.bindings || {};
+  $('#suiteGrid').innerHTML = (state.cfg.suites || []).map((s) => {
+    const b = bnd[s.bind] || {};
+    return `
+<div class="home-card">
+  <h4>${attr(s.label)} <span class="meta">${attr(s.meta || '')}</span></h4>
+  <div class="desc"><b>Use Case:</b> ${attr(s.usecase || '')}</div>
+  <div class="chain">Kette: ${attr(s.chain || '')}</div>
+  <input data-bindep="${attr(s.bind)}" value="${attr(b.endpoint || '')}" placeholder="API-Endpunkt — z. B. ${attr(s.api_hint || '')}">
+  <input data-bindtok="${attr(s.bind)}" value="${attr(b.token || '')}" placeholder="Token (optional)" type="password">
+  <div class="row">
+    <button class="ghost" data-bindcheck="${attr(s.bind)}">Bind &amp; Prüfen</button>
+    <span class="status-dot" data-binddot="${attr(s.bind)}"></span>
+    <span class="mini" data-bindmsg="${attr(s.bind)}"></span>
+    <span class="spacer"></span>
+    <a class="link" href="${attr(s.repo)}" target="_blank">Repo ↗</a>
+  </div>
+</div>`;
+  }).join('');
+}
+
+function applyUseCase(id) {
+  const u = (state.cfg.usecases || []).find((x) => x.id === id);
+  if (!u) return;
+  const p = u.preset || {};
+  showStudio();
+  if (p.format) applyFormat(p.format);
+  if (p.vibe) applyVibe(p.vibe);
+  if (p.lipsync) { state.project.lipsync.mode = p.lipsync; touch(); renderLipsync(); }
+  if (p.focus === 'text') { const el = $('#textImport'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  if (p.focus === 'cast') { const el = $('#castList'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  $('#prodStatus').textContent = 'Use Case „' + u.label.replace(/^[^ ]+ /, '') + '" geladen — Settings stehen.';
+  $('#prodStatus').style.color = 'var(--ok)';
+}
+
+async function bindAndCheck(bindId) {
+  const ep = document.querySelector(`[data-bindep="${bindId}"]`);
+  const tok = document.querySelector(`[data-bindtok="${bindId}"]`);
+  const msg = document.querySelector(`[data-bindmsg="${bindId}"]`);
+  const dot = document.querySelector(`[data-binddot="${bindId}"]`);
+  const payload = { bindings: {} };
+  payload.bindings[bindId] = { endpoint: (ep && ep.value.trim()) || '', token: (tok && tok.value.trim()) || '' };
+  await api('/bindings', { method: 'PUT', body: payload });
+  state.cfg.bindings = Object.assign({}, state.cfg.bindings, payload.bindings);
+  if (!payload.bindings[bindId].endpoint) {
+    if (dot) dot.className = 'status-dot warn';
+    if (msg) msg.textContent = 'Endpoint leer — Platzhalter.';
+    return;
+  }
+  if (msg) msg.textContent = 'prüfe …';
+  const r = await api('/bindings/' + bindId + '/check', { method: 'POST' });
+  if (dot) dot.className = 'status-dot ' + (r.ok ? 'ok' : 'err');
+  if (msg) msg.textContent = r.detail + (r.ms ? ' · ' + r.ms + ' ms' : '');
+}
+
+async function preflightAll(target) {
+  const r = await api('/preflight', { method: 'POST' });
+  if (target) {
+    if (r.ok) {
+      target.textContent = 'Preflight ✓ — alle gesetzten Pipes/Tokens erreichbar, keine Abbruchgefahr.';
+      target.style.color = 'var(--ok)';
+    } else {
+      const bad = r.results.filter((x) => !x.ok);
+      target.textContent = 'Preflight-Warnungen (' + bad.length + '): ' + bad.map((x) => x.id + ' — ' + x.detail).join(' · ');
+      target.style.color = 'var(--warn)';
+    }
+  }
+  return r;
+}
+
 // ---------------- scenes ops ----------------
 function newSceneId() {
   return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -793,6 +883,7 @@ function bindUploads() {
 async function genPics() {
   const btn = $('#btnGenPics');
   btn.disabled = true;
+  try { await preflightAll($('#prodStatus')); } catch (e) { /* Preflight darf nie blockieren */ }
   $('#prodStatus').textContent = 'Text→Bild: Fotos werden entwickelt — 2 pro Szene, ab 15 s 3 …';
   $('#prodStatus').style.color = 'var(--dim)';
   try {
@@ -811,6 +902,7 @@ async function genPics() {
 async function genVideo() {
   const btn = $('#btnGenVideo');
   btn.disabled = true;
+  try { await preflightAll($('#prodStatus')); } catch (e) { /* Preflight darf nie blockieren */ }
   $('#prodStatus').textContent = 'Bild→Video: Clips 1–15 s werden nahtlos verkettet (Übergänge + Fade) …';
   $('#prodStatus').style.color = 'var(--dim)';
   try {
@@ -1257,6 +1349,38 @@ function bind() {
   $('#postButtons').addEventListener('click', (e) => {
     const key = e.target.dataset.post;
     if (key) doPost(key);
+  });
+
+  // Startseite · Bind-In
+  $('#btnHome').addEventListener('click', showHome);
+  $('#btnOpenStudio').addEventListener('click', showStudio);
+  $('#btnPreflightAll').addEventListener('click', () => preflightAll($('#preflightInfo')));
+  $('#usecaseGrid').addEventListener('click', (e) => {
+    const id = e.target.dataset.usecase;
+    if (id) applyUseCase(id);
+  });
+  $('#suiteGrid').addEventListener('click', (e) => {
+    const id = e.target.dataset.bindcheck;
+    if (id) {
+      bindAndCheck(id).catch((er) => {
+        const msg = document.querySelector(`[data-bindmsg="${id}"]`);
+        if (msg) msg.textContent = er.message;
+      });
+    }
+  });
+  $('#btnThumb').addEventListener('click', async () => {
+    try {
+      const r = await api(`/projects/${state.project.id}/thumbnail`, { method: 'POST' });
+      state.project = r.project;
+      const a = $('#thumbLink');
+      a.href = fileUrl(r.thumb);
+      a.hidden = false;
+      $('#prodStatus').textContent = 'Thumbnail generiert ✓ — Poster im gewählten Format.';
+      $('#prodStatus').style.color = 'var(--ok)';
+    } catch (e) {
+      $('#prodStatus').textContent = e.message;
+      $('#prodStatus').style.color = 'var(--err)';
+    }
   });
 
   $('#btnGenPics').addEventListener('click', genPics);

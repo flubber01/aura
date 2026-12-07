@@ -620,6 +620,171 @@
       "hint": "cleanes Studio, statisch, Fokus aufs Gesagte"
     }
   ],
+  "usecases": [
+    {
+      "id": "musikvideo",
+      "label": "🎵 Musikvideo",
+      "desc": "Genre-Vibe + Cast mit Face-Lock + Lipsync + BPM-Schnitt",
+      "preset": {
+        "vibe": "rap",
+        "lipsync": "musik"
+      }
+    },
+    {
+      "id": "faceless",
+      "label": "🎬 Faceless Content",
+      "desc": "Nachrichten, Trailer, Teaser, Motivation — ohne Personen",
+      "preset": {
+        "vibe": "nachrichten",
+        "lipsync": "news"
+      }
+    },
+    {
+      "id": "text2film",
+      "label": "📝 Textdatei → Film",
+      "desc": "Drehbuch hochladen, Auto-Setup, Bilder, fertiger Film",
+      "preset": {
+        "focus": "text"
+      }
+    },
+    {
+      "id": "shorts",
+      "label": "📱 Shorts-Produktion",
+      "desc": "TikTok / Reels / Shorts in 9:16 inkl. Posting",
+      "preset": {
+        "format": "tiktok",
+        "vibe": "pop"
+      }
+    },
+    {
+      "id": "langfilm",
+      "label": "🎞 High-End Long Video",
+      "desc": "100 × 15 s, Übergänge, Effekte, Fade — ohne Limit",
+      "preset": {
+        "format": "youtube"
+      }
+    },
+    {
+      "id": "personas",
+      "label": "🎭 Persona- & Cast-Studio",
+      "desc": "Künstler langfristig sichern: gleiches Gesicht, gleiche Stimme",
+      "preset": {
+        "focus": "cast"
+      }
+    }
+  ],
+  "suites": [
+    {
+      "id": "shortgpt",
+      "label": "ShortGPT",
+      "meta": "8.2k ★ · MIT",
+      "usecase": "Kanal-Automation (Shorts/TikTok)",
+      "chain": "Skript → Voice → Footage → Schnitt → Upload",
+      "repo": "https://github.com/RayVentura/ShortGPT",
+      "api_hint": "http://localhost:8000/api",
+      "bind": "shortgpt_api"
+    },
+    {
+      "id": "facefusion",
+      "label": "Facefusion",
+      "meta": "31k ★",
+      "usecase": "Face-Lock / Face-Swap-Provider",
+      "chain": "Gesicht-Referenz → konsistente Frames",
+      "repo": "https://github.com/facefusion/facefusion",
+      "api_hint": "http://localhost:7860",
+      "bind": "facefusion_api"
+    },
+    {
+      "id": "latentsync",
+      "label": "LatentSync (ByteDance)",
+      "meta": "6.4k ★ · Apache",
+      "usecase": "Lipsync",
+      "chain": "Audio + Frame → Lippenbewegung",
+      "repo": "https://github.com/bytedance/LatentSync",
+      "api_hint": "http://localhost:8010",
+      "bind": "latentsync_api"
+    },
+    {
+      "id": "whisper",
+      "label": "Whisper / whisperflow",
+      "meta": "Transkript",
+      "usecase": "Untertitel + Audio-Analyse",
+      "chain": "Audio → Text / SRT",
+      "repo": "https://github.com/openai/whisper",
+      "api_hint": "http://localhost:9000",
+      "bind": "whisper_api"
+    },
+    {
+      "id": "n8n",
+      "label": "n8n (dein Server)",
+      "meta": "213k ★",
+      "usecase": "Posting + Automation",
+      "chain": "Package → Webhook → Plattform-Upload",
+      "repo": "https://github.com/n8n-io/n8n",
+      "api_hint": "https://…/webhook/…",
+      "bind": "n8n_webhook"
+    },
+    {
+      "id": "ytpipe",
+      "label": "youtube-shorts-pipeline",
+      "meta": "2.4k ★ · MIT",
+      "usecase": "News → Short-Kette",
+      "chain": "News → Skript → Visuals → Voice → Captions → Upload",
+      "repo": "https://github.com/rushindrasinha/youtube-shorts-pipeline",
+      "api_hint": "http://localhost:8080",
+      "bind": "ytpipe_api"
+    },
+    {
+      "id": "wav2lip",
+      "label": "sd-wav2lip-uhq",
+      "meta": "1.4k ★ · Apache",
+      "usecase": "Lipsync (A1111)",
+      "chain": "Audio → Lippenbewegung",
+      "repo": "https://github.com/numz/sd-wav2lip-uhq",
+      "api_hint": "http://localhost:7861",
+      "bind": "wav2lip_api"
+    },
+    {
+      "id": "acestep",
+      "label": "ACE-Step / ace-step-ui",
+      "meta": "15.6k ★ · MIT",
+      "usecase": "Musik-Generierung",
+      "chain": "Prompt → Song → Video-Tonspur",
+      "repo": "https://github.com/ace-step/ACE-Step",
+      "api_hint": "http://localhost:8001",
+      "bind": "acestep_api"
+    },
+    {
+      "id": "brightbean",
+      "label": "brightbean-studio",
+      "meta": "2.7k ★ · AGPL",
+      "usecase": "Social-Scheduler",
+      "chain": "Post planen → publishen",
+      "repo": "https://github.com/brightbeanxyz/brightbean-studio",
+      "api_hint": "http://localhost:3300",
+      "bind": "brightbean_api"
+    },
+    {
+      "id": "hermes",
+      "label": "Hermes-Agent (dein Server)",
+      "meta": "268k ★ · MIT",
+      "usecase": "Brain / Agent-Brücke",
+      "chain": "Prompt → Agent → Content-Kette",
+      "repo": "https://github.com/NousResearch/hermes-agent",
+      "api_hint": "http://localhost:8080/v1",
+      "bind": "hermes_api"
+    }
+  ],
+  "bindings": {
+    "n8n_webhook": {
+      "endpoint": "",
+      "token": ""
+    },
+    "whisper_api": {
+      "endpoint": "",
+      "token": ""
+    }
+  },
   "providers": {
     "image": {
       "type": "placeholder",

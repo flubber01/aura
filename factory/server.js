@@ -252,6 +252,72 @@ route('GET', /^\/api\/factory\/persona-files\/([\w-]+)\/(.+)$/, async (req, res,
   sendFile(res, full);
 });
 
+// ---- Easy Bind-In: Pipes & Tokens — Preflight verhindert Fehler/Abbrüche ----
+async function probeBinding(id) {
+  const meta = (CFG.bindings || {})[id] || {};
+  const target = meta.endpoint;
+  if (!target) return { id, ok: false, detail: 'kein Endpoint gesetzt' };
+  const t0 = Date.now();
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    const headers = {};
+    if (meta.token) headers['Authorization'] = 'Bearer ' + meta.token;
+    const r = await fetch(target, { method: 'GET', headers, signal: ctrl.signal });
+    clearTimeout(timer);
+    return { id, ok: r.ok, status: r.status, ms: Date.now() - t0, detail: r.ok ? 'erreichbar' : 'HTTP ' + r.status };
+  } catch (e) {
+    return { id, ok: false, ms: Date.now() - t0, detail: 'nicht erreichbar (' + (e.name === 'AbortError' ? 'Timeout' : e.message) + ')' };
+  }
+}
+
+route('GET', /^\/api\/factory\/bindings$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  json(res, 200, { bindings: CFG.bindings || {}, suites: CFG.suites || [] });
+});
+route('PUT', /^\/api\/factory\/bindings$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  CFG = loadCfg();
+  CFG.bindings = Object.assign({}, CFG.bindings || {}, b.bindings || b);
+  fs.writeFileSync(CFG_FILE, JSON.stringify(CFG, null, 2));
+  json(res, 200, { ok: true, bindings: CFG.bindings });
+});
+route('POST', /^\/api\/factory\/bindings\/([\w-]+)\/check$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  json(res, 200, await probeBinding(m[1]));
+});
+route('POST', /^\/api\/factory\/preflight$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const ids = Object.keys(CFG.bindings || {}).filter((k) => (CFG.bindings[k] || {}).endpoint);
+  const results = [];
+  for (const id of ids) results.push(await probeBinding(id));
+  const imgType = (CFG.providers && CFG.providers.image && CFG.providers.image.type) || 'placeholder';
+  results.push({
+    id: 'image_provider',
+    ok: imgType === 'placeholder' || !!(CFG.providers.image && CFG.providers.image.endpoint),
+    detail: imgType === 'placeholder'
+      ? 'Placeholder-Generator (offline — kein Token nötig, kein Abbruch möglich)'
+      : 'Provider ' + imgType + (CFG.providers.image && CFG.providers.image.endpoint ? '' : ' — KEIN Endpoint gesetzt!')
+  });
+  json(res, 200, { results, ok: results.every((r) => r.ok) });
+});
+
+// thumbnail: native Funktion (Poster pro Format)
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/thumbnail$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const dir = store.projFileDir(auth.user, m[1]);
+  fs.writeFileSync(path.join(dir, 'thumb.svg'), gen.makeThumbSVG(proj, CFG));
+  proj.thumb = 'thumb.svg';
+  store.saveProject(auth.user, proj);
+  json(res, 200, { ok: true, thumb: 'thumb.svg', project: proj });
+});
+
 // export: komplettes Projekt-Paket als ZIP (Download-Button)
 route('GET', /^\/api\/factory\/projects\/([\w-]+)\/export\.zip$/, async (req, res, m, url, auth) => {
   if (!auth) return json(res, 401, { error: 'login nötig' });
