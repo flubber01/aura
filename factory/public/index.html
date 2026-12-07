@@ -207,6 +207,7 @@
         <button id="btnShare" class="ghost">👥 Mit Team teilen<span class="help" data-tip="Macht dieses Projekt für dein Team sichtbar (Dashboard → Team — geteilte Projekte).">?</span></button>
         <span id="shareState" class="mini"></span>
         <button id="btnVersions" class="ghost">🕘 Versionen<span class="help" data-tip="Die letzten 5 Stände des Projekts — mit 1 Klick wiederherstellbar (Sicherung erfolgt automatisch).">?</span></button>
+        <button id="btnMediaBoard" class="ghost">🗂 Media Board<span class="help" data-tip="Jeder generierte Content des Projekts: Fotos, Varianten, MP4-Endprodukte, Untertitel, Audio, Voice, Thumbnail — mit Zeitstempel und Verlauf.">?</span></button>
       </div>
       <textarea id="drehbuch" rows="3" placeholder="Drehbuch — was wann wo aussieht und passiert, wie die Szenen aussehen sollen…"></textarea>
       <div class="row">
@@ -442,6 +443,16 @@
 
     <button id="btnSaveCfg" class="primary">Speichern<span class="help" data-tip="Speichert alle Einstellungen (Endpoints, Tokens, Posting) account-gebunden.">?</span></button>
     <div id="cfgInfo" class="mini"></div>
+  </div>
+</div>
+
+<div id="mediaModal" class="modal-backdrop" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>🗂 Media Board — <span id="mediaProjName"></span></h2>
+      <button id="btnCloseMedia" class="ghost">✕</button>
+    </div>
+    <div id="mediaBody"></div>
   </div>
 </div>
 

@@ -126,22 +126,34 @@ function buildPlan(project, cfg, user, projDir, opts) {
   });
   if (!clipMeta.length) throw new Error('Keine Fotos vorhanden — zuerst GENERATE PICS ausführen.');
 
-  const total = clipDur.reduce((a, b) => a + b, 0);
   const fade = project.fade || {};
   const fin = Number(fade.in) || 0, fout = Number(fade.out) || 0;
   const fadeColor = (fade.color || '#000000').replace('#', '').toLowerCase();
   const ffColor = '0x' + fadeColor;
 
-  // SRT für Untertitel-Burn
+  // Nahtlose Kette: xfade-Überlappungen verkürzen die Kette — echte Endlänge berechnen
+  let overlapSum = 0;
+  for (let i = 1; i < clipMeta.length; i++) overlapSum += transParams(clipMeta[i].trans)[1];
+  const total = clipDur.reduce((a, b) => a + b, 0) - overlapSum;
+
+  // SRT für Untertitel-Burn (Ausgabe-Zeitachse inkl. xfade-Überlappung)
   const exportDir = path.join(projDir, 'export');
   fs.mkdirSync(exportDir, { recursive: true });
   const srtPath = path.join(exportDir, 'captions.srt');
-  let t0 = 0;
+  const outStart = [];
+  {
+    let sumDur = 0, sumOv = 0;
+    for (let i = 0; i < clipMeta.length; i++) {
+      outStart[i] = sumDur - sumOv;
+      sumDur += clipDur[i];
+      if (i > 0) sumOv += transParams(clipMeta[i].trans)[1];
+    }
+  }
   const srtParts = [];
   clipMeta.forEach((c, i) => {
-    const t1 = t0 + clipDur[i];
-    if (c.cap) srtParts.push(String(srtParts.length + 1) + '\n' + srtTime(t0) + ' --> ' + srtTime(Math.max(t0 + 0.8, t1 - 0.15)) + '\n' + c.cap + '\n');
-    t0 = t1;
+    const t0 = outStart[i];
+    const t1 = Math.min(total, t0 + clipDur[i]);
+    if (c.cap) srtParts.push(String(srtParts.length + 1) + '\n' + srtTime(t0) + ' --> ' + srtTime(Math.min(total, Math.max(t0 + 0.8, t1 - 0.15))) + '\n' + c.cap + '\n');
   });
   fs.writeFileSync(srtPath, srtParts.join('\n'), 'utf8');
 

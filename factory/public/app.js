@@ -568,6 +568,40 @@ function preGenCheck() {
   });
 }
 
+// ---------------- Media Board (alle generierten Inhalte pro Projekt) ----------------
+function fileUrlFor(pid, rel) {
+  return `${API}/files/${pid}/${rel}?token=${encodeURIComponent(state.token)}`;
+}
+async function openMediaBoard(projectId, name) {
+  const pid = projectId || state.project.id;
+  $('#mediaModal').hidden = false;
+  $('#mediaProjName').textContent = name || state.project.name || '';
+  $('#mediaBody').innerHTML = '<div class="mini">Lade Medien …</div>';
+  try {
+    const r = await api('/projects/' + pid + '/media');
+    const it = r.items || {};
+    const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
+    const when = (t) => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const group = (title, items, render) => (items && items.length)
+      ? `<h3 class="media-h">${title} <small>(${items.length})</small></h3><div class="media-grid">${items.map(render).join('')}</div>`
+      : '';
+    const img = (x) => `<div class="media-cell"><img src="${fileUrlFor(pid, x.file)}" loading="lazy"><div class="mini">${attr(x.scene || '—')} · ${when(x.at)}</div></div>`;
+    const file = (x, icon) => `<div class="media-cell file"><a class="link" href="${fileUrlFor(pid, x.file)}" target="_blank">${icon} ${attr(x.name.slice(0, 22))}</a><div class="mini">${fmtSize(x.size)} · ${when(x.at)}</div></div>`;
+    $('#mediaBody').innerHTML =
+      group('📸 Fotos (generiert)', it.pics, img) +
+      group('🧪 Varianten B (Style-Test)', it.picsB, img) +
+      group('🎬 Endprodukte & Untertitel', it.renders, (x) => file(x, x.name.endsWith('.mp4') ? '🎬' : '🔤')) +
+      group('🎵 Audio & Voice-Over', (it.audio || []).concat(it.voice || []), (x) => file(x, '🎵')) +
+      group('🖼 Thumbnail', it.thumbs, (x) => file(x, '🖼')) +
+      group('📎 Referenzen', it.refs, (x) => file(x, '📎')) +
+      '<h3 class="media-h">🕘 Verlauf — jede Generierung</h3>' +
+      ((r.log || []).map((l) => `<div class="member-row"><span>${attr(l.label || l.type)}</span><span class="mini">${when(l.at)}${l.file ? ' · ' + attr(l.file) : ''}</span></div>`).join('') ||
+        '<div class="mini">Noch keine Generierungen protokolliert.</div>');
+  } catch (e) {
+    $('#mediaBody').innerHTML = '<div class="mini">' + attr(e.message) + '</div>';
+  }
+}
+
 // ---------------- Kalender · Content-Quellen · Auto-Push ----------------
 let calDate = new Date();
 function allPlanItems() {
@@ -1657,7 +1691,8 @@ function projTile(p, owner) {
         : `<button class="primary" data-open="${p.id}">Öffnen</button>
          <button class="ghost" data-dup="${p.id}" title="Projekt duplizieren">Duplizieren</button>
          <button class="ghost" data-del="${p.id}" title="Projekt löschen">Löschen</button>
-         ${batchOn() ? `<label class="mini" style="margin-left:6px"><input type="checkbox" data-batch="${p.id}"> Queue</label>` : ''}`}
+         ${batchOn() ? `<label class="mini" style="margin-left:6px"><input type="checkbox" data-batch="${p.id}"> Queue</label>` : ''}
+         <button class="ghost" data-media="${p.id}" data-name="${attr(p.name)}" title="Media Board">🗂</button>`}
     </div>
   </div>`;
 }
@@ -2044,6 +2079,9 @@ function bind() {
     state.project.enhance = e.target.checked;
     touch();
   });
+  // Media Board
+  $('#btnMediaBoard').addEventListener('click', () => openMediaBoard());
+  $('#btnCloseMedia').addEventListener('click', () => { $('#mediaModal').hidden = true; });
   // Versionen
   $('#btnVersions').addEventListener('click', async () => {
     $('#versionsModal').hidden = false;
@@ -2205,6 +2243,8 @@ function bind() {
   $('#btnDashNew').addEventListener('click', async () => { await newProject(); showStudio(); });
   $('#projDashboard').addEventListener('click', async (e) => {
     const open = e.target.dataset.open, del = e.target.dataset.del, dup = e.target.dataset.dup, copy = e.target.dataset.copy;
+    const med = e.target.dataset.media;
+    if (med) { openMediaBoard(med, e.target.dataset.name); return; }
     try {
       if (open) { await openProject(open); showStudio(); }
       else if (del) {

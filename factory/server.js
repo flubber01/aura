@@ -62,6 +62,12 @@ function getAuth(req, url) {
   const tok = h.startsWith('Bearer ') ? h.slice(7) : (url.searchParams.get('token') || '');
   return store.auth(tok);
 }
+// Media-Board: jede Generierung wird protokolliert (pro Projekt)
+function logMedia(proj, entry) {
+  proj.mediaLog = proj.mediaLog || [];
+  proj.mediaLog.push(Object.assign({ at: Date.now() }, entry));
+  if (proj.mediaLog.length > 120) proj.mediaLog = proj.mediaLog.slice(-120);
+}
 function sendFile(res, filePath) {
   const ext = path.extname(filePath).toLowerCase();
   fs.stat(filePath, (err, st) => {
@@ -287,6 +293,11 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/generate-pics$/, async (req,
     styleB: url.searchParams.get('styleB') || ''
   };
   const out = gen.generatePics(proj, dir, CFG, opts);
+  logMedia(proj, {
+    type: opts.variant === 'B' ? 'picsB' : 'pics',
+    label: (out.made || 0) + ' Bilder generiert (Variante ' + opts.variant + ')',
+    count: out.made || 0,
+  });
   store.saveProject(auth.user, proj);
   json(res, 200, { ok: true, made: out.made, variant: opts.variant, project: proj });
 });
@@ -401,6 +412,7 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/generate-video$/, async (req
   const dir = store.projFileDir(auth.user, m[1]);
   try {
     const out = gen.buildVideo(proj, dir, CFG);
+    logMedia(proj, { type: 'video', label: 'Video-Kette gebaut: ' + (out.edl || []).length + ' Clips · ' + out.total + 's (Manifest + Storyboard + render.sh)' });
     store.saveProject(auth.user, proj);
     json(res, 200, { ok: true, ...out, project: proj });
   } catch (e) { json(res, 400, { error: e.message }); }
@@ -539,8 +551,44 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/thumbnail$/, async (req, res
   const dir = store.projFileDir(auth.user, m[1]);
   fs.writeFileSync(path.join(dir, 'thumb.svg'), gen.makeThumbSVG(proj, CFG));
   proj.thumb = 'thumb.svg';
+  logMedia(proj, { type: 'thumb', label: 'Thumbnail generiert', file: 'thumb.svg' });
   store.saveProject(auth.user, proj);
   json(res, 200, { ok: true, thumb: 'thumb.svg', project: proj });
+});
+
+// ---------- Media Board: alle generierten Inhalte eines Projekts ----------
+route('GET', /^\/api\/factory\/projects\/([\w-]+)\/media$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const dir = store.projFileDir(auth.user, proj.id);
+  const list = (sub, re) => {
+    const d = sub ? path.join(dir, sub) : dir;
+    if (!fs.existsSync(d)) return [];
+    return fs.readdirSync(d)
+      .filter((f) => re.test(f))
+      .map((f) => {
+        const st = fs.statSync(path.join(d, f));
+        return { file: (sub ? sub + '/' : '') + f, name: f, size: st.size, at: Math.round(st.mtimeMs) };
+      })
+      .sort((a, b) => b.at - a.at);
+  };
+  const sceneOf = {};
+  (proj.scenes || []).forEach((s) => (s.pics || []).forEach((p) => { sceneOf[p] = s.id; }));
+  const sceneOfB = {};
+  (proj.scenes || []).forEach((s) => (s.picsB || []).forEach((p) => { sceneOfB[p] = s.id; }));
+  json(res, 200, {
+    items: {
+      pics: list('pics', /\.svg$/).map((x) => Object.assign(x, { scene: sceneOf[x.name] || '' })),
+      picsB: list('picsB', /\.svg$/).map((x) => Object.assign(x, { scene: sceneOfB[x.name] || '' })),
+      renders: list('export', /\.(mp4|srt)$/),
+      audio: list('audio', /.+/),
+      voice: list('voice', /.+/),
+      refs: list('refs', /.+/),
+      thumbs: list('', /^thumb\./),
+    },
+    log: (proj.mediaLog || []).slice(-120).reverse(),
+  });
 });
 
 // export: komplettes Projekt-Paket als ZIP (Download-Button)
@@ -594,7 +642,12 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/export-video$/, async (req, 
         if (fresh) {
           fresh.production = fresh.production || {};
           fresh.production.render = { status: j.status, file: j.file || '', error: j.error || '', at: Date.now() };
-          if (j.status === 'done') fresh.production.videoDone = true;
+          if (j.status === 'done') {
+            fresh.production.videoDone = true;
+            logMedia(fresh, { type: 'render', label: 'MP4 gerendert (Endprodukt)', file: j.file || '' });
+          } else if (j.status === 'error') {
+            logMedia(fresh, { type: 'render-error', label: 'Render fehlgeschlagen: ' + (j.error || '').slice(0, 80) });
+          }
           store.saveProject(auth.user, fresh);
         }
       } catch (e) { /* egal */ }
