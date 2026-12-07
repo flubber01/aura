@@ -159,7 +159,10 @@ function logout() {
 async function loadCfg() {
   state.cfg = await api('/cfg');
   const c = state.cfg;
-  $('#styleChips').innerHTML = c.styles.map((s) => `<button class="chip" data-style="${s.id}">${s.label}</button>`).join('');
+  const chipsHtml = (c.styles || []).map((s) => `<button class="chip" data-style="${s.id}">${s.label}</button>`).join('');
+  $('#styleChips').innerHTML = chipsHtml;
+  const sqb = $('#styleQuickBar');
+  if (sqb) sqb.innerHTML = chipsHtml;
   const fill = (sel, arr) => { sel.innerHTML = arr.map((v) => `<option value="${v}">${v}</option>`).join(''); };
   fill($('#camMovement'), c.camera.movement);
   fill($('#camAngle'), c.camera.angle);
@@ -329,7 +332,7 @@ function renderAll() {
 
 function renderStyle() {
   const st = state.project.style || {};
-  $$('#styleChips .chip').forEach((b) => b.classList.toggle('active', b.dataset.style === st.preset));
+  $$('#styleChips .chip, #styleQuickBar .chip').forEach((b) => b.classList.toggle('active', b.dataset.style === st.preset));
   $('#styleCustom').value = st.custom || '';
   $('#resSel').value = st.resolution || '1280x720';
   $('#fpsSel').value = String(st.fps || 24);
@@ -1065,19 +1068,23 @@ function renderHome() {
   const bnd = state.cfg.bindings || {};
   const bindCard = (s) => {
     const b = bnd[s.bind] || {};
+    const on = !!b.endpoint;
     return `
 <div class="home-card">
   <h4>${attr(s.label)} <span class="meta">${attr(s.meta || '')}</span></h4>
-  <div class="desc"><b>Use Case:</b> ${attr(s.usecase || '')}</div>
+  <div class="desc">${attr(s.usecase || '')}</div>
   <div class="chain">Kette: ${attr(s.chain || '')}</div>
-  <input data-bindep="${attr(s.bind)}" value="${attr(b.endpoint || '')}" placeholder="API-Endpunkt — z. B. ${attr(s.api_hint || '')}">
-  <input data-bindtok="${attr(s.bind)}" value="${attr(b.token || '')}" placeholder="Token (optional)" type="password">
   <div class="row">
-    <button class="ghost" data-bindcheck="${attr(s.bind)}">Bind &amp; Prüfen</button>
-    <span class="status-dot" data-binddot="${attr(s.bind)}"></span>
-    <span class="mini" data-bindmsg="${attr(s.bind)}"></span>
+    <span class="status-dot ${on ? 'ok' : ''}" data-binddot="${attr(s.bind)}"></span>
+    <span class="mini" data-bindmsg="${attr(s.bind)}">${on ? 'verbunden' : 'noch nicht eingerichtet — optional'}</span>
     <span class="spacer"></span>
     ${s.repo ? `<a class="link" href="${attr(s.repo)}" target="_blank">Repo ↗</a>` : ''}
+  </div>
+  <div class="row"><button class="ghost" data-bindtoggle="${attr(s.bind)}">${on ? 'Ändern' : 'Einrichten'}</button></div>
+  <div class="bind-fields" data-bindfields="${attr(s.bind)}" hidden>
+    <input data-bindep="${attr(s.bind)}" value="${attr(b.endpoint || '')}" placeholder="API-Endpunkt — z. B. ${attr(s.api_hint || '')}">
+    <input data-bindtok="${attr(s.bind)}" value="${attr(b.token || '')}" placeholder="Token (optional)" type="password">
+    <div class="row"><button class="ghost" data-bindcheck="${attr(s.bind)}">Bind &amp; Prüfen</button></div>
   </div>
 </div>`;
   };
@@ -2096,13 +2103,16 @@ function bind() {
   $('#projSelect').addEventListener('change', (e) => openProject(e.target.value));
   $('#btnNewProj').addEventListener('click', () => newProject());
 
-  $('#styleChips').addEventListener('click', (e) => {
+  const stylePick = (e) => {
     const id = e.target.dataset.style;
     if (!id) return;
     state.project.style.preset = id;
     touch();
     renderStyle();
-  });
+  };
+  $('#styleChips').addEventListener('click', stylePick);
+  const sqb2 = $('#styleQuickBar');
+  if (sqb2) sqb2.addEventListener('click', stylePick);
   $('#styleCustom').addEventListener('input', (e) => { state.project.style.custom = e.target.value; touch(); });
   $('#resSel').addEventListener('change', (e) => { state.project.style.resolution = e.target.value; touch(); });
   $('#fpsSel').addEventListener('change', (e) => { state.project.style.fps = parseInt(e.target.value, 10); touch(); });
@@ -2335,11 +2345,30 @@ function bind() {
   $('#btnHome').addEventListener('click', showHome);
   $('#btnOpenStudio').addEventListener('click', showStudio);
   $('#btnPreflightAll').addEventListener('click', () => preflightAll($('#preflightInfo')));
+  const heroProj = $('#btnHeroProjects');
+  if (heroProj) heroProj.addEventListener('click', showProjectsDash);
+  document.addEventListener('click', (e) => {
+    const j = e.target.closest && e.target.closest('[data-jump]');
+    if (j) {
+      const t = document.getElementById(j.getAttribute('data-jump'));
+      if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
   $('#usecaseGrid').addEventListener('click', (e) => {
     const id = e.target.dataset.usecase;
     if (id) applyUseCase(id);
   });
   const bindClick = (e) => {
+    const tg = e.target.dataset.bindtoggle;
+    if (tg) {
+      const box = document.querySelector(`[data-bindfields="${tg}"]`);
+      if (box) {
+        if (!e.target.dataset.orig) e.target.dataset.orig = e.target.textContent;
+        box.hidden = !box.hidden;
+        e.target.textContent = box.hidden ? e.target.dataset.orig : 'Fertig';
+      }
+      return;
+    }
     const id = e.target.dataset.bindcheck;
     if (id) {
       bindAndCheck(id).catch((er) => {

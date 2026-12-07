@@ -452,3 +452,17 @@ details.tool-sub[open] > summary { margin-bottom: 8px; }
 .oauth-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .oauth-btn { flex: 1 1 130px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line, rgba(255,255,255,0.16)); background: var(--panel2, rgba(255,255,255,0.05)); color: var(--text, #eee); cursor: pointer; font-size: 13.5px; transition: border-color .15s, transform .15s; }
 .oauth-btn:hover { border-color: var(--gold, #d4af37); transform: translateY(-1px); }
+
+/* ===== Beginner-Ansicht: Flow-Leiste, Style-Wechsel prominent, Verbindungen einklappbar ===== */
+.flow-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 16px; padding: 10px 14px; border: 1px solid var(--line, rgba(255,255,255,0.12)); border-radius: 14px; background: rgba(255,255,255,0.03); }
+.flow-step { border: 1px solid var(--line, rgba(255,255,255,0.14)); background: transparent; color: var(--text, #eee); padding: 7px 14px; border-radius: 999px; cursor: pointer; font-size: 13px; transition: border-color .15s, color .15s; }
+.flow-step:hover { border-color: var(--gold, #d4af37); color: var(--gold, #d4af37); }
+.flow-step b { color: var(--gold, #d4af37); margin-right: 6px; }
+.flow-arrow { color: var(--dim, #888); }
+.style-quick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 14px; padding: 8px 12px; border: 1px solid var(--gold, #d4af37); border-radius: 12px; background: rgba(212,175,55,0.06); }
+.style-quick .chips { margin: 0; }
+.conn-box { margin-top: 20px; }
+.conn-box > summary { cursor: pointer; font-weight: 600; color: var(--dim, #999); padding: 4px 0; }
+.conn-box > summary:hover { color: var(--gold, #d4af37); }
+.mini-h { font-size: 15px; margin: 16px 0 8px; color: var(--text, #eee); }
+.bind-fields { margin-top: 10px; display: grid; gap: 8px; }
