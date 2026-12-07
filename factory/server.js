@@ -73,7 +73,7 @@ function sendFile(res, filePath) {
   const ext = path.extname(filePath).toLowerCase();
   fs.stat(filePath, (err, st) => {
     if (err || !st.isFile()) { json(res, 404, { error: 'nicht gefunden' }); return; }
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache', 'Expires': '0' });
     fs.createReadStream(filePath).pipe(res);
   });
 }
@@ -102,19 +102,37 @@ route('PUT', /^\/api\/factory\/cfg$/, async (req, res, m, url, auth) => {
   json(res, 200, { ok: true, cfg: CFG });
 });
 
-route('POST', /^\/api\/factory\/register$/, async (req, res) => {
-  const b = await readJSON(req);
+async function registerHandler(req, res, m, url) {
+  const b = req.method === 'POST' ? await readJSON(req) : Object.fromEntries((url && url.searchParams) || []);
   const r = store.register(b.user, b.pass);
   if (b.invite) {
     const j = store.joinTeam(r.user, b.invite);
     if (j.team) r.team = { name: j.team.name, invite: j.team.invite };
   }
   json(res, 200, r);
-});
-route('POST', /^\/api\/factory\/login$/, async (req, res) => {
-  const b = await readJSON(req);
+}
+route('POST', /^\/api\/factory\/register$/, registerHandler);
+route('GET', /^\/api\/factory\/register$/, registerHandler);
+async function loginHandler(req, res, m, url) {
+  const b = req.method === 'POST' ? await readJSON(req) : Object.fromEntries((url && url.searchParams) || []);
   json(res, 200, store.login(b.user, b.pass));
-});
+}
+route('POST', /^\/api\/factory\/login$/, loginHandler);
+route('GET', /^\/api\/factory\/login$/, loginHandler);
+// Browser-Selbst-Diagnose: Client-Fehler landen in data/client.log (GET+POST, damit Proxy-POST-Probleme sichtbar bleiben)
+async function clientLog(req, res, m, url) {
+  try {
+    let b = {};
+    if (req.method === 'POST') b = await readJSON(req);
+    else b = Object.fromEntries(url.searchParams || []);
+    const dir = path.join(__dirname, 'data');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(path.join(dir, 'client.log'), JSON.stringify(Object.assign({ t: new Date().toISOString() }, b)) + '\n');
+  } catch (e) { /* egal */ }
+  json(res, 200, { ok: true });
+}
+route('GET', /^\/api\/factory\/client-log$/, clientLog);
+route('POST', /^\/api\/factory\/client-log$/, clientLog);
 route('GET', /^\/api\/factory\/me$/, async (req, res, m, url, auth) => {
   if (!auth) return json(res, 401, { error: 'login nötig' });
   const acc = store.getAccount(auth.user) || {};

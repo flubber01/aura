@@ -28,6 +28,12 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
   return j;
 }
+// Browser-Diagnose: kleine Beacons an den Server (GET = proxy-sicher), landen in data/client.log
+function report(kind, msg) {
+  try {
+    fetch('/api/factory/client-log?k=' + encodeURIComponent(kind) + '&m=' + encodeURIComponent(String(msg).slice(0, 400))).catch(() => {});
+  } catch (e) { /* egal */ }
+}
 function fileUrl(rel) {
   return `${API}/files/${state.project.id}/${rel}?token=${encodeURIComponent(state.token)}`;
 }
@@ -41,17 +47,34 @@ async function doAuth(register) {
     const m = $('#loginMsg');
     if (m) { m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
   };
-  if (!user || !pass) return msg('Bitte Account-Name UND Passwort eingeben. Tipp: „🧪 Test-Zugang einsetzen" füllt die Felder.');
+  if (!user || !pass) return msg('Bitte Account-Name UND Passwort eingeben. Tipp: die Schaltflaeche mit dem Reagenzglas fuellt die Test-Zugangsdaten ein.');
+  const btn = $(register ? '#btnRegister' : '#btnLogin');
+  if (btn) btn.disabled = true;
+  msg('\uD83D\uDD10 ' + (register ? 'Account wird erstellt' : 'Pruefe Zugang') + ' \u2026');
+  report('login', (register ? 'register' : 'login') + ' startet fuer ' + user);
+  const path = register ? '/register' : '/login';
   try {
-    const r = await api(register ? '/register' : '/login', { method: 'POST', body: { user, pass, invite } });
+    let r = null;
+    try {
+      r = await api(path, { method: 'POST', body: { user, pass, invite }, signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(12000) : undefined });
+    } catch (e1) {
+      // Notfall: POST evtl. durch Proxy blockiert/haengt -> GET mit Query-Parametern
+      report('login', 'POST-Fehler: ' + (e1 && e1.message ? e1.message : e1) + ' -> GET-Fallback');
+      r = await api(path + '?user=' + encodeURIComponent(user) + '&pass=' + encodeURIComponent(pass) + '&invite=' + encodeURIComponent(invite), { method: 'GET' });
+    }
+    if (!r || !r.token) throw new Error('Kein Token erhalten');
     state.token = r.token;
     state.user = r.user;
     localStorage.setItem('aura2_token', r.token);
+    report('login', 'Erfolg als ' + user + ' -> starte Studio');
     await enterStudio();
   } catch (e) {
+    report('login', 'FEHLER: ' + (e && e.message ? e.message : e));
     const lv = $('#loginView');
     if (lv) lv.hidden = false;
-    msg((e.message || 'Login fehlgeschlagen') + ' — versucht für „' + user + '“. Prüfe Schreibweise/Passwort (👁) oder nutze „🧪 Test-Zugang einsetzen".' + (!register ? ' Noch kein Account? Dann „Registrieren".' : ''));
+    msg((e.message || 'Login fehlgeschlagen') + ' \u2014 versucht fuer \u201E' + user + '\u201C. Pruefe Schreibweise/Passwort oder nutze den Test-Zugang.' + (!register ? ' Noch kein Account? Dann \u201ERegistrieren\u201C.' : ''));
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 async function enterStudio() {
@@ -3149,9 +3172,12 @@ function bind() {
   $('#settingsModal').addEventListener('click', (e) => {
     if (e.target === e.currentTarget) e.currentTarget.hidden = true;
   });
+  window.__appBooted = true;
+  report('boot', 'bind() komplett');
 }
 
 async function boot() {
+  report('boot', 'app.js boot gestartet, token=' + (state.token ? 'ja' : 'nein'));
   try {
     // OAuth-Rückkehr: Token aus URL-Fragment übernehmen (…/#oauth=…)
     const hm = /oauth=([\w.\-]+)/.exec(location.hash || '');
@@ -3177,6 +3203,7 @@ async function boot() {
       const m = document.querySelector('#loginMsg');
       if (m) { m.textContent = '⚠️ Startfehler: ' + (e && e.message ? e.message : e); m.className = 'msg err'; }
     } catch (e2) { /* egal */ }
+    report('booterr', (e && e.stack ? e.stack : e));
     console.error(e);
   }
 }
