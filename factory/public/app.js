@@ -59,6 +59,15 @@ async function enterStudio() {
   await loadPersonas();
   await loadTemplates();
   await loadProjects();
+  try {
+    const me = await api('/me');
+    state.me = me;
+    const ap = $('#autoPushToggle');
+    if (ap) ap.checked = !!me.autopush;
+    const sb = $('#setBatch');
+    if (sb) sb.checked = batchOn();
+  } catch (e) { /* egal */ }
+  loadSources();
   showHome();
 }
 function showHome() {
@@ -79,6 +88,7 @@ function showProjectsDash() {
   $('#studioView').hidden = true;
   $('#projDashboard').hidden = false;
   $('#projBar').hidden = false;
+  $('#btnBatchRun').hidden = !batchOn();
   renderProjDashboard();
 }
 function logout() {
@@ -233,6 +243,7 @@ function renderSchnitt() {
   $('#fadeColor').value = f.color || '#000000';
   $('#brollSel').value = String(state.project.broll || 0);
   $('#capBurn').checked = !!(state.project.captions && state.project.captions.burn);
+  $('#enhanceToggle').checked = state.project.enhance !== false;
   const shBtn = $('#btnShare');
   if (shBtn) {
     shBtn.textContent = state.project.shared ? '👥 Im Team geteilt — klicken zum Aufheben' : '👥 Mit Team teilen';
@@ -556,6 +567,54 @@ function preGenCheck() {
     });
   });
 }
+
+// ---------------- Kalender · Content-Quellen · Auto-Push ----------------
+let calDate = new Date();
+function allPlanItems() {
+  const items = [];
+  (state.projects || []).forEach((p) => (p._full && p._full.schedule ? p._full.schedule : []).forEach((s) => items.push(Object.assign({}, s, { proj: p.name }))));
+  return items;
+}
+async function refreshPlanCache() {
+  for (const p of state.projects || []) {
+    try { p._full = await api('/projects/' + p.id); } catch (e) { /* egal */ }
+  }
+}
+function renderCalendar() {
+  const y = calDate.getFullYear(), m = calDate.getMonth();
+  $('#calTitle').textContent = calDate.toLocaleString('de-DE', { month: 'long', year: 'numeric' });
+  const startDow = (new Date(y, m, 1).getDay() + 6) % 7;
+  const days = new Date(y, m + 1, 0).getDate();
+  const items = allPlanItems();
+  let cells = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => `<div class="cal-dow">${d}</div>`).join('');
+  for (let i = 0; i < startDow; i++) cells += '<div class="cal-day empty"></div>';
+  for (let d = 1; d <= days; d++) {
+    const ds = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    const dayItems = items.filter((it) => String(it.at || '').slice(0, 10) === ds);
+    cells += `<div class="cal-day${dayItems.length ? ' has' : ''}" data-calday="${ds}"><b>${d}</b>` +
+      dayItems.map((it) => `<span class="cal-dot" title="${attr(it.note || '')}">• ${attr((it.note || it.platform || '').slice(0, 14))}</span>`).join('') + '</div>';
+  }
+  $('#calGrid').innerHTML = cells;
+}
+function renderDayItems(ds) {
+  const items = allPlanItems().filter((it) => String(it.at || '').slice(0, 10) === ds);
+  $('#calDay').innerHTML = items.length
+    ? '<b>' + ds + '</b>' + items.map((it) => `<div class="member-row"><span>${attr(it.proj)} · ${attr(it.platform)} · ${String(it.at || '').slice(11, 16)}</span><span class="mini">${attr(it.note || '')} · ${attr(it.status || 'open')}</span></div>`).join('')
+    : '<b>' + ds + '</b> — keine Postings geplant.';
+}
+function renderSources(list) {
+  $('#srcList').innerHTML = (list || []).map((s, i) => `
+    <div class="member-row">
+      <b>${attr(s.name)}</b>
+      <span class="mini">${attr(s.url)}${s.content ? ' · „' + attr(s.content.slice(0, 50)) + '…"' : ''}</span>
+      <button class="ghost" data-srcfetch="${i}">Abrufen</button>
+      <button class="ghost" data-srcdel="${i}" title="entfernen">✕</button>
+    </div>`).join('') || '<div class="mini">Noch keine Quellen — URL + Name manuell eintragen oder Scraper-Endpoint in ⚙️ → Bindings („scraper“) binden.</div>';
+}
+async function loadSources() {
+  try { const r = await api('/sources'); renderSources(r.sources); } catch (e) { /* egal */ }
+}
+function batchOn() { return localStorage.getItem('aura2_batch') === '1'; }
 
 // ---------------- Format · Posting · Drehbuch-Analyse ----------------
 function renderFormat() {
@@ -1597,7 +1656,8 @@ function projTile(p, owner) {
         ? `<button class="ghost" data-copy="${p.id}" data-owner="${attr(owner)}">Als Kopie öffnen</button>`
         : `<button class="primary" data-open="${p.id}">Öffnen</button>
          <button class="ghost" data-dup="${p.id}" title="Projekt duplizieren">Duplizieren</button>
-         <button class="ghost" data-del="${p.id}" title="Projekt löschen">Löschen</button>`}
+         <button class="ghost" data-del="${p.id}" title="Projekt löschen">Löschen</button>
+         ${batchOn() ? `<label class="mini" style="margin-left:6px"><input type="checkbox" data-batch="${p.id}"> Queue</label>` : ''}`}
     </div>
   </div>`;
 }
@@ -1963,6 +2023,119 @@ function bind() {
     });
   }
 
+  // Auto-Transkript (Spracherkennung)
+  $('#btnTranscribe').addEventListener('click', async () => {
+    const info = $('#asrInfo');
+    info.style.color = '';
+    info.textContent = 'Erkenne Sprache … (beim ersten Mal ggf. Einrichtung nötig)';
+    try {
+      const r = await api(`/projects/${state.project.id}/transcribe`, { method: 'POST' });
+      state.project = r.project;
+      renderAll();
+      info.style.color = 'var(--ok)';
+      info.textContent = 'Fertig ✓ ' + (r.segments || []).length + ' Segmente · ' + r.engine + ' — Sprechtexte + Untertitel sind gefüllt.';
+    } catch (e) {
+      info.style.color = 'var(--err)';
+      info.textContent = e.message;
+    }
+  });
+  // Auto-Enhance
+  $('#enhanceToggle').addEventListener('change', (e) => {
+    state.project.enhance = e.target.checked;
+    touch();
+  });
+  // Versionen
+  $('#btnVersions').addEventListener('click', async () => {
+    $('#versionsModal').hidden = false;
+    try {
+      const r = await api(`/projects/${state.project.id}/versions`);
+      $('#versionsList').innerHTML = (r.versions || []).map((v) => `
+        <div class="member-row">
+          <span>🕘 ${new Date(v.at).toLocaleString('de-DE')} · ${v.scenes} Szenen · ${attr(v.name || '')}</span>
+          <button class="ghost" data-restore="${v.idx}">Wiederherstellen</button>
+        </div>`).join('') || '<div class="mini">Noch keine Sicherungen — Stände werden beim Arbeiten automatisch gespeichert (letzte 5).</div>';
+    } catch (e) {
+      $('#versionsList').innerHTML = '<div class="mini">' + attr(e.message) + '</div>';
+    }
+  });
+  $('#btnCloseVersions').addEventListener('click', () => { $('#versionsModal').hidden = true; });
+  $('#versionsList').addEventListener('click', async (e) => {
+    const idx = e.target.dataset.restore;
+    if (idx === undefined) return;
+    if (!confirm('Diesen Stand wiederherstellen?')) return;
+    try {
+      const r = await api(`/projects/${state.project.id}/restore`, { method: 'POST', body: { idx: Number(idx) } });
+      state.project = r.project;
+      renderAll();
+      $('#versionsModal').hidden = true;
+    } catch (err) { alert(err.message); }
+  });
+  // Batch-Modus (Render-Queue)
+  $('#setBatch').addEventListener('change', (e) => {
+    localStorage.setItem('aura2_batch', e.target.checked ? '1' : '0');
+  });
+  $('#btnBatchRun').addEventListener('click', async () => {
+    const ids = Array.from(document.querySelectorAll('[data-batch]:checked')).map((c) => c.dataset.batch);
+    if (!ids.length) { alert('Keine Projekte ausgewählt — Häkchen „Queue“ bei den gewünschten Projekten setzen.'); return; }
+    const btn = $('#btnBatchRun');
+    btn.disabled = true;
+    for (let k = 0; k < ids.length; k++) {
+      btn.textContent = 'Batch läuft … (' + (k + 1) + '/' + ids.length + ')';
+      try {
+        await api(`/projects/${ids[k]}/export-video`, { method: 'POST' });
+        for (let i = 0; i < 400; i++) {
+          const s = await api(`/projects/${ids[k]}/export-status`);
+          if (s.status === 'done' || s.status === 'error') break;
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      } catch (e) { /* nächstes Projekt */ }
+    }
+    btn.disabled = false;
+    btn.textContent = '▶ Batch: Auswahl rendern';
+    renderProjDashboard();
+  });
+  // Kalender + Auto-Push + Content-Quellen
+  $('#calPrev').addEventListener('click', () => { calDate = new Date(calDate.getFullYear(), calDate.getMonth() - 1, 1); renderCalendar(); });
+  $('#calNext').addEventListener('click', () => { calDate = new Date(calDate.getFullYear(), calDate.getMonth() + 1, 1); renderCalendar(); });
+  $('#calGrid').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-calday]');
+    if (d) renderDayItems(d.dataset.calday);
+  });
+  $('#autoPushToggle').addEventListener('change', async (e) => {
+    try { await api('/autopush', { method: 'POST', body: { on: e.target.checked } }); } catch (err) { alert(err.message); }
+  });
+  $('#btnSrcAdd').addEventListener('click', async () => {
+    try {
+      const r = await api('/sources', { method: 'POST', body: { name: $('#srcName').value, url: $('#srcUrl').value } });
+      $('#srcName').value = '';
+      $('#srcUrl').value = '';
+      renderSources(r.sources);
+    } catch (e) { alert(e.message); }
+  });
+  $('#srcList').addEventListener('click', async (e) => {
+    const f = e.target.dataset.srcfetch, d = e.target.dataset.srcdel;
+    try {
+      if (f !== undefined) {
+        await api('/sources/fetch', { method: 'POST', body: { idx: Number(f) } });
+        loadSources();
+      } else if (d !== undefined) {
+        const r = await api('/sources', { method: 'POST', body: { remove: Number(d) } });
+        renderSources(r.sources);
+      }
+    } catch (err) { alert(err.message); }
+  });
+  // Beat-Schnitt: Szenen auf das Beat-Grid legen
+  $('#btnBpmSync').addEventListener('click', () => {
+    const bpm = Number($('#bpmInput').value) || 120;
+    const beat = 60 / bpm;
+    (state.project.scenes || []).forEach((s) => {
+      s.duration = +Math.min(15, Math.max(1, Math.round((s.duration || 5) / beat) * beat)).toFixed(2);
+    });
+    touch(true);
+    renderScenes();
+    const ai = $('#audioInfo');
+    if (ai) ai.textContent = 'Beat-Grid: ' + bpm + ' BPM · ' + beat.toFixed(2) + ' s pro Beat — Szenen auf Beats geschnitten ✓';
+  });
   $('#btnSRT').addEventListener('click', genSRT);
   $('#btnMeta').addEventListener('click', genMeta);
   $('#btnShort').addEventListener('click', shortDeriv);

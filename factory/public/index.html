@@ -33,6 +33,7 @@
   <div class="row" style="margin-top:16px">
     <button id="btnDashNew" class="primary">+ Neues Projekt<span class="help" data-tip="Neues Projekt anlegen und direkt im Studio öffnen.">?</span></button>
     <button id="btnDashStudio" class="ghost">◀ Zurück zum Studio<span class="help" data-tip="Zurück zur zuletzt geöffneten Projektarbeit.">?</span></button>
+    <button id="btnBatchRun" class="ghost" hidden>▶ Batch: Auswahl rendern<span class="help" data-tip="Rendert alle ausgewählten Projekte nacheinander automatisch (Batch-Modus in den ⚙️-Einstellungen an/aus).">?</span></button>
   </div>
 </section>
 
@@ -123,6 +124,8 @@
       </div>
       <textarea id="lipsyncText" rows="4" placeholder="Text bereitstellen — News-Skript oder Songtext. Wird auf die Szenen gelegt (Lippen-Sync)."></textarea>
       <button id="btnDistribute" class="ghost">Text auf Szenen verteilen<span class="help" data-tip="Teilt den Sprechtext automatisch auf die Szenen auf — jede Szene bekommt ihre Passage.">?</span></button>
+      <button id="btnTranscribe" class="ghost">🎙 Auto-Transkript: Audio → Sprechtexte<span class="help" data-tip="Spracherkennung (Open Source, offline — Vosk Deutsch) oder dein Whisper-Endpoint: erkennt die Sprache im Audio und füllt automatisch die Sprechtexte der Szenen + Untertitel.">?</span></button>
+      <div id="asrInfo" class="mini"></div>
       <div id="audioBox" class="dropzone small">
         <span>🎵 Audio-Datei hochladen (wird analysiert)</span>
         <input type="file" id="audioInput" accept="audio/*" hidden>
@@ -160,6 +163,9 @@
       </label>
       <label class="mini" style="display:flex;gap:8px;align-items:center;margin-top:8px">
         <input type="checkbox" id="capBurn" style="width:auto"> Captions auf Frames brennen<span class="help" data-tip="Untertitel werden DIREKT ins Bild geschrieben (wie eingebrannte Untertitel) — nicht nur als separate Datei.">?</span>
+        <label class="mini" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+          <input type="checkbox" id="enhanceToggle" style="width:auto"> ✨ Auto-Enhance (mehr Kontrast, Sättigung &amp; Schärfe im MP4)<span class="help" data-tip="Wertet das fertige Video automatisch auf: mehr Kontrast, lebendigere Farben, extra Schärfe — echte ffmpeg-Filter.">?</span>
+        </label>
       </label>
     </div>
 
@@ -200,6 +206,7 @@
       <div class="row">
         <button id="btnShare" class="ghost">👥 Mit Team teilen<span class="help" data-tip="Macht dieses Projekt für dein Team sichtbar (Dashboard → Team — geteilte Projekte).">?</span></button>
         <span id="shareState" class="mini"></span>
+        <button id="btnVersions" class="ghost">🕘 Versionen<span class="help" data-tip="Die letzten 5 Stände des Projekts — mit 1 Klick wiederherstellbar (Sicherung erfolgt automatisch).">?</span></button>
       </div>
       <textarea id="drehbuch" rows="3" placeholder="Drehbuch — was wann wo aussieht und passiert, wie die Szenen aussehen sollen…"></textarea>
       <div class="row">
@@ -320,6 +327,25 @@
         <button id="btnPlanSend" class="ghost">Plan senden<span class="help" data-tip="Sendet den Post-Plan an deinen Posting-Endpoint (z. B. n8n-Webhook).">?</span></button>
       </div>
       <div id="planList" class="mini"></div>
+      <div class="mini" style="margin:10px 0 4px"><b>📅 Kalender</b> — geplante Postings im Monatsüberblick</div>
+      <div id="calHead" class="row" style="margin:0 0 6px">
+        <button id="calPrev" class="ghost">◀</button>
+        <b id="calTitle" style="min-width:150px;text-align:center"></b>
+        <button id="calNext" class="ghost">▶</button>
+        <span class="spacer"></span>
+        <label class="mini" style="display:flex;gap:6px;align-items:center">
+          <input type="checkbox" id="autoPushToggle" style="width:auto"> Auto-Push<span class="help" data-tip="Sendet fällige geplante Postings automatisch an deinen Posting-Endpoint (Server prüft jede Minute).">?</span>
+        </label>
+      </div>
+      <div id="calGrid" class="cal-grid"></div>
+      <div id="calDay" class="mini"></div>
+      <div class="mini" style="margin:12px 0 4px"><b>🔗 Content-Quellen</b> — manuell oder per Scraper-Bound</div>
+      <div class="row">
+        <input id="srcName" placeholder="Name" style="width:130px">
+        <input id="srcUrl" placeholder="URL / Quelle" style="flex:1">
+        <button id="btnSrcAdd" class="ghost">＋ Quelle</button>
+      </div>
+      <div id="srcList" class="mini"></div>
       <div id="playerBox" hidden>
         <div id="playerWrap">
           <div id="player"></div>
@@ -409,10 +435,23 @@
       <label class="mini" style="display:flex;gap:8px;align-items:center">
         <input type="checkbox" id="setAnalysis" style="width:auto" checked> Content-Analyse vor Generierung anzeigen (1–10 Sterne + „was fehlt")
       </label>
+      <label class="mini" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+        <input type="checkbox" id="setBatch" style="width:auto"> Batch-Modus (Render-Queue im Projekte-Dashboard: mehrere Projekte nacheinander rendern)
+      </label>
     </div>
 
     <button id="btnSaveCfg" class="primary">Speichern<span class="help" data-tip="Speichert alle Einstellungen (Endpoints, Tokens, Posting) account-gebunden.">?</span></button>
     <div id="cfgInfo" class="mini"></div>
+  </div>
+</div>
+
+<div id="versionsModal" class="modal-backdrop" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>🕘 Versionen — letzte 5 Stände</h2>
+      <button id="btnCloseVersions" class="ghost">✕</button>
+    </div>
+    <div id="versionsList"></div>
   </div>
 </div>
 

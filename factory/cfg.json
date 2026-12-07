@@ -260,15 +260,35 @@
     },
     {
       "id": "zeitlupe",
-      "label": "Zeitlupe"
+      "label": "Zeitlupe (Clip wird 2× so lang)"
     },
     {
       "id": "speedramp",
-      "label": "Speed-Ramp"
+      "label": "Speed-Ramp (1,5× lang)"
     },
     {
       "id": "ueberbelichtet",
       "label": "Überbelichtet"
+    },
+    {
+      "id": "noir",
+      "label": "Noir (S/W, hart)"
+    },
+    {
+      "id": "warm",
+      "label": "Warm-Look"
+    },
+    {
+      "id": "cold",
+      "label": "Kalt-Look"
+    },
+    {
+      "id": "sharpen",
+      "label": "Scharfzeichnung"
+    },
+    {
+      "id": "cinekontrast",
+      "label": "Cine-Kontrast"
     }
   ],
   "fade": {

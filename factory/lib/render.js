@@ -70,6 +70,27 @@ function transParams(t) {
   return map[t] || ['fade', 0.45];
 }
 
+// Echte ffmpeg-Effekte pro Clip (dauererhaltend; zeitlupe/speedramp = Zeitstreckung)
+const EFFECT_FF = {
+  filmkorn: 'noise=alls=12:allf=t',
+  letterbox: 'drawbox=y=0:h=ih*0.11:c=black:t=fill,drawbox=y=ih*0.89:h=ih*0.11:c=black:t=fill',
+  vignette: 'vignette=PI/4',
+  bokeh: 'gblur=sigma=6,vignette=PI/5',
+  bloom: 'gblur=sigma=2,eq=brightness=0.04',
+  chroma: 'rgbashift=rh=-5:bh=5',
+  glitch: 'rgbashift=rh=7:bh=-7,noise=alls=10:allf=t',
+  shake: 'rotate=0.008*sin(n*2):fillcolor=black',
+  lightleak: 'vignette=PI/6,colorbalance=rs=0.18:gs=0.06:bs=-0.12',
+  ueberbelichtet: 'eq=brightness=0.12:contrast=0.95',
+  noir: 'hue=s=0,eq=contrast=1.18',
+  warm: 'colorbalance=rs=0.14:gs=0.05:bs=-0.14',
+  cold: 'colorbalance=rs=-0.14:gs=0:bs=0.14',
+  sharpen: 'unsharp=5:5:0.9',
+  cinekontrast: 'eq=contrast=1.12:saturation=1.08',
+};
+const EFFECT_SLOW = { zeitlupe: 2, speedramp: 1.5 };
+const ENHANCE_FF = 'eq=contrast=1.05:saturation=1.12,unsharp=5:5:0.7';
+
 /*
  * Baut den kompletten Exportplan: {args, script, total, srtPath, outFile, clipDur[]}.
  * projDir = project-Verzeichnis (files/ darin).
@@ -88,7 +109,8 @@ function buildPlan(project, cfg, user, projDir, opts) {
   scenes.forEach((sc) => {
     const pics = (sc.pics || []);
     const n = Math.max(1, pics.length);
-    const per = (sc.duration || 5) / n;
+    const slow = EFFECT_SLOW[sc.effect] || 1;
+    const per = ((sc.duration || 5) / n) * slow;
     const capParts = capOf(sc, pics.length);
     pics.forEach((p, i) => {
       const k = clipDur.length;
@@ -97,6 +119,7 @@ function buildPlan(project, cfg, user, projDir, opts) {
         svg: path.join(projDir, 'pics', p),
         png: path.join(framesDir, 'f' + String(k).padStart(3, '0') + '.png'),
         trans: sc.transition || 'nahtlos',
+        fx: sc.effect || '',
         cap: capParts[i] || '',
       });
     });
@@ -136,13 +159,14 @@ function buildPlan(project, cfg, user, projDir, opts) {
     args.push('-i', audioFile);
   }
 
-  // Filtergraph: Scale+Pad+Ken-Burns pro Clip
+  // Filtergraph: Scale+Pad+Ken-Burns+Effekt pro Clip
   const fc = [];
   clipMeta.forEach((c, i) => {
     const d = Math.max(1, Math.round(clipDur[i] * fps));
     const dir = i % 2 === 0 ? 'min(zoom+0.0008,1.12)' : 'if(eq(on,1),1.12,max(zoom-0.0008,1.0))';
+    const fx = EFFECT_FF[c.fx] ? ',' + EFFECT_FF[c.fx] : '';
     fc.push('[' + i + ':v]scale=' + w + ':' + h + ':force_original_aspect_ratio=decrease,pad=' + w + ':' + h + ':(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,' +
-      "zoompan=z='" + dir + "':d=" + d + ":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=" + w + 'x' + h + ':fps=' + fps + '[v' + i + ']');
+      "zoompan=z='" + dir + "':d=" + d + ":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=" + w + 'x' + h + ':fps=' + fps + fx + '[v' + i + ']');
   });
 
   // xfade-Kette
@@ -162,9 +186,10 @@ function buildPlan(project, cfg, user, projDir, opts) {
     }
   }
 
-  // Fade In/Out
+  // Auto-Enhance + Fade In/Out
   const foSt = Math.max(0, total - Math.max(fout, 0.01));
-  fc.push(last + 'fade=t=in:st=0:d=' + Math.max(fin, 0.01).toFixed(2) + ':color=' + ffColor +
+  const enh = (project.enhance === true || (opts && opts.enhance)) ? ENHANCE_FF + ',' : '';
+  fc.push(last + enh + 'fade=t=in:st=0:d=' + Math.max(fin, 0.01).toFixed(2) + ':color=' + ffColor +
     ',fade=t=out:st=' + foSt.toFixed(2) + ':d=' + Math.max(fout, 0.01).toFixed(2) + ':color=' + ffColor + '[vfade]');
 
   // Untertitel-Burn

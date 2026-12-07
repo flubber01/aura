@@ -12,6 +12,7 @@ const gen = require('./lib/gen');
 const media = require('./lib/media');
 const zipMod = require('./lib/zip');
 const renderMod = require('./lib/render');
+const asrMod = require('./lib/asr');
 const renderJobs = {};
 
 const ROOT = __dirname;
@@ -105,7 +106,108 @@ route('POST', /^\/api\/factory\/login$/, async (req, res) => {
 });
 route('GET', /^\/api\/factory\/me$/, async (req, res, m, url, auth) => {
   if (!auth) return json(res, 401, { error: 'login nötig' });
-  json(res, 200, { user: auth.user });
+  const acc = store.getAccount(auth.user) || {};
+  json(res, 200, { user: auth.user, autopush: !!acc.autopush, sources: store.listSources(auth.user).length });
+});
+
+// ---------- Auto-Transkript (Spracherkennung: lokal Open-Source oder Whisper-Endpoint) ----------
+route('GET', /^\/api\/factory\/asr-probe$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  json(res, 200, await asrMod.probe(CFG));
+});
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/transcribe$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const audioRel = (proj.audio && proj.audio.file) || '';
+  const audioFile = audioRel ? path.join(store.projFileDir(auth.user, proj.id), audioRel) : '';
+  if (!audioFile || !fs.existsSync(audioFile)) return json(res, 400, { error: 'Zuerst eine Audio-Datei hochladen („Audio — Song / Sprache“).' });
+  try {
+    const out = await asrMod.transcribeAny(CFG, audioFile);
+    // Segmente zeitscharf auf die Szenen legen
+    const scenes = proj.scenes || [];
+    let t = 0;
+    scenes.forEach((s) => {
+      const t0 = t;
+      t += (s.duration || 0);
+      const parts = (out.segments || [])
+        .filter((sg) => sg.start >= t0 - 0.25 && sg.start < t - 0.05)
+        .map((sg) => sg.text.trim())
+        .filter(Boolean);
+      if (parts.length) {
+        s.lipsync = s.lipsync || {};
+        s.lipsync.text = (s.lipsync.text ? s.lipsync.text + ' ' : '') + parts.join(' ');
+      }
+    });
+    store.saveProject(auth.user, proj);
+    json(res, 200, { ok: true, engine: out.engine, segments: out.segments, project: proj });
+  } catch (e) {
+    json(res, 400, { error: e.message });
+  }
+});
+
+// ---------- Versionen (letzte 5 Stände) ----------
+route('GET', /^\/api\/factory\/projects\/([\w-]+)\/versions$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  json(res, 200, { versions: store.listVersions(auth.user, m[1]) });
+});
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/restore$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  const p = store.restoreVersion(auth.user, m[1], Number(b.idx));
+  if (!p) return json(res, 404, { error: 'Version nicht gefunden' });
+  json(res, 200, { ok: true, project: p });
+});
+
+// ---------- Content-Quellen + Scraper + Auto-Push ----------
+route('GET', /^\/api\/factory\/sources$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  json(res, 200, { sources: store.listSources(auth.user) });
+});
+route('POST', /^\/api\/factory\/sources$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  const list = store.listSources(auth.user);
+  if (b.remove !== undefined) {
+    list.splice(Number(b.remove), 1);
+  } else {
+    list.push({ name: String(b.name || 'Quelle').slice(0, 60), url: String(b.url || '').slice(0, 400), note: String(b.note || '').slice(0, 200), content: '', at: Date.now() });
+  }
+  json(res, 200, { sources: store.saveSources(auth.user, list) });
+});
+route('POST', /^\/api\/factory\/sources\/fetch$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const b = await readJSON(req);
+  const list = store.listSources(auth.user);
+  const src = list[Number(b.idx)];
+  if (!src) return json(res, 404, { error: 'Quelle nicht gefunden' });
+  const scraper = (CFG.bindings && CFG.bindings.scraper) || {};
+  if (!scraper.endpoint) return json(res, 400, { error: 'Kein Scraper-Endpoint gebunden (⚙️ → Bindings → scraper). Content manuell in die Notiz einfügen.' });
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const headers = { 'Content-Type': 'application/json' };
+    if (scraper.token) headers['Authorization'] = 'Bearer ' + scraper.token;
+    const r = await fetch(scraper.endpoint, { method: 'POST', headers, body: JSON.stringify({ url: src.url }), signal: ctrl.signal });
+    clearTimeout(timer);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return json(res, 402, { error: 'Scraper: HTTP ' + r.status });
+    src.content = String(j.text || j.content || '').slice(0, 4000);
+    src.at = Date.now();
+    store.saveSources(auth.user, list);
+    json(res, 200, { ok: true, source: src });
+  } catch (e) {
+    json(res, 400, { error: 'Scraper nicht erreichbar: ' + e.message });
+  }
+});
+route('POST', /^\/api\/factory\/autopush$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  const b = await readJSON(req);
+  store.setUserMeta(auth.user, { autopush: !!b.on });
+  json(res, 200, { ok: true, autopush: !!b.on });
 });
 
 route('GET', /^\/api\/factory\/projects$/, async (req, res, m, url, auth) => {
@@ -615,3 +717,48 @@ server.listen(PORT, HOST, () => {
   console.log(`AURA 2.0 · Content Creation Factory — Video Studio`);
   console.log(`http://${HOST}:${PORT}  (Provider: Bild=${CFG.providers.image.type}, Video=${CFG.providers.video.type})`);
 });
+
+// ---------- Auto-Push: fällige geplante Postings automatisch senden ----------
+setInterval(() => {
+  (async () => {
+    try {
+      CFG = loadCfg();
+      const accounts = Object.keys(store._users || {});
+      for (const u of accounts) {
+        const acc = store._users[u];
+        if (!acc || !acc.autopush) continue;
+        for (const meta of store.listProjects(u)) {
+          const p = store.loadProject(u, meta.id);
+          if (!p || !(p.schedule || []).length) continue;
+          let changed = false;
+          for (const item of p.schedule || []) {
+            if (item.status !== 'open' || !item.at) continue;
+            const when = new Date(item.at).getTime();
+            if (!when || when > Date.now()) continue;
+            const post = (CFG.posting || []).find((x) => x.id === item.platform && x.endpoint);
+            try {
+              if (post && post.endpoint) {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 8000);
+                await fetch(post.endpoint, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ type: 'scheduled-post', platform: item.platform, note: item.note || '', at: item.at, project: p.name, project_id: p.id }),
+                  signal: ctrl.signal
+                });
+                clearTimeout(timer);
+                item.status = 'sent';
+              } else {
+                item.status = 'due · kein Endpoint';
+              }
+            } catch (e) {
+              item.status = 'fehlgeschlagen: ' + String(e.message).slice(0, 60);
+            }
+            changed = true;
+          }
+          if (changed) store.saveProject(u, p);
+        }
+      }
+    } catch (e) { /* Scheduler nie crashen */ }
+  })();
+}, 60000);

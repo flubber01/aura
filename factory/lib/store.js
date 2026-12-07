@@ -53,6 +53,10 @@ class Store {
     return this._sessions[token] || null;
   }
 
+  getAccount(user) {
+    return this._users[user] || null;
+  }
+
   userDir(user) {
     const d = path.join(this.data, 'users', user);
     fs.mkdirSync(path.join(d, 'projects'), { recursive: true });
@@ -97,10 +101,46 @@ class Store {
     const d = path.join(this.userDir(user), 'projects');
     fs.mkdirSync(d, { recursive: true });
     const f = path.join(d, p.id + '.json');
+    // Versionen: vorherige Fassung sichern (max. 5, throttled auf 45 s)
+    try {
+      const prev = this.loadProject(user, p.id);
+      if (prev) {
+        const vers = (prev._versions || []).slice();
+        if (!prev._snapAt || Date.now() - prev._snapAt > 45000) {
+          const snap = JSON.parse(JSON.stringify(prev));
+          delete snap._versions;
+          vers.unshift({ at: Date.now(), data: snap });
+          if (vers.length > 5) vers.length = 5;
+          p._snapAt = Date.now();
+        } else {
+          p._snapAt = prev._snapAt;
+        }
+        p._versions = vers;
+      }
+    } catch (e) { /* Versionen optional */ }
     const t = f + '.tmp';
     fs.writeFileSync(t, JSON.stringify(p, null, 2));
     fs.renameSync(t, f);
     return p;
+  }
+  listVersions(user, id) {
+    const p = this.loadProject(user, id);
+    return ((p && p._versions) || []).map((v, i) => ({ idx: i, at: v.at, name: v.data.name, scenes: (v.data.scenes || []).length }));
+  }
+  restoreVersion(user, id, idx) {
+    const p = this.loadProject(user, id);
+    if (!p || !p._versions || !p._versions[idx]) return null;
+    const data = JSON.parse(JSON.stringify(p._versions[idx].data));
+    data._versions = (p._versions || []).filter((_, i) => i !== idx);
+    data._snapAt = 0;
+    return this.saveProject(user, data);
+  }
+
+  // ---- Content-Quellen (manuell oder per Scraper-Bound) ----
+  listSources(user) { return (this._users[user] && this._users[user].sources) || []; }
+  saveSources(user, list) {
+    this.setUserMeta(user, { sources: (list || []).slice(0, 50) });
+    return this.listSources(user);
   }
 
   newProject(user, name) {
