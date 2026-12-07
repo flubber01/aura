@@ -442,3 +442,6 @@ details.tool-box summary small { font-family: var(--body); color: var(--dim); fo
 details.tool-sub { margin: 10px 0 4px; padding: 8px 12px; border: 1px solid var(--line, rgba(255,255,255,0.12)); border-radius: 12px; background: rgba(255,255,255,0.03); }
 details.tool-sub > summary { cursor: pointer; font-weight: 600; color: var(--gold, #d4af37); }
 details.tool-sub[open] > summary { margin-bottom: 8px; }
+
+/* ===== Modal-Sicherheit: hidden MUSS gewinnen (UA-Regel hat kein !important) ===== */
+[hidden] { display: none !important; }

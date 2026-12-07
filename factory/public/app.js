@@ -3105,3 +3105,19 @@ async function boot() {
   }
 }
 boot();
+
+// ---- Modal-Härting: Backdrop-Klick + Esc schließen IMMER (kein Festhängen möglich) ----
+document.addEventListener('click', (e) => {
+  const bd = e.target.closest('.modal-backdrop');
+  if (bd && e.target === bd) { bd.hidden = true; return; }
+  const closeBtn = e.target.closest('#btnCloseMedia,#btnCloseVersions,#btnCloseSettings,#btnCloseHelp');
+  if (closeBtn) {
+    const bd2 = closeBtn.closest('.modal-backdrop');
+    if (bd2) bd2.hidden = true;
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-backdrop').forEach((m) => { m.hidden = true; });
+  }
+});
