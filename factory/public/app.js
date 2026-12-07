@@ -406,9 +406,25 @@ function lookOpt(v) {
     `<option value="${l.id}"${l.id === v ? ' selected' : ''}>${l.label}</option>`).join('');
 }
 
+function resolvedPhotos(sc) {
+  if (sc.photoCount === 0) return 0;
+  if (sc.photoCount) return Math.max(1, Math.min(3, sc.photoCount));
+  return (sc.duration || 1) >= (state.cfg.scene_sec.long_at || 15) ? 3 : 2;
+}
+function fmtTime(sec) {
+  const x = Math.max(0, Math.round(sec));
+  return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+}
+function sceneStart(i) {
+  let t = 0;
+  const scs = state.project.scenes || [];
+  for (let k = 0; k < i && k < scs.length; k++) t += scs[k].duration || 0;
+  return t;
+}
 function sceneCard(sc, i) {
-  const auto = !sc.photoCount || sc.photoCount === 0;
-  const pc = sc.photoCount || ((sc.duration || 1) >= (state.cfg.scene_sec.long_at || 15) ? 3 : 2);
+  const pc = resolvedPhotos(sc);
+  const t0 = sceneStart(i);
+  const t1 = t0 + (sc.duration || 6);
   const cams = state.cfg.camera;
   const ecam = effCam(sc);
   const opt = (arr, v) => arr.map((x) => `<option value="${x}"${x === v ? ' selected' : ''}>${x}</option>`).join('');
@@ -417,52 +433,64 @@ function sceneCard(sc, i) {
   const sfiles = (sc.files || []).map((f) => f.kind === 'image'
     ? `<img src="${fileUrl(f.file)}" title="${attr(f.name)}">`
     : `<a class="link" href="${fileUrl(f.file)}" target="_blank" title="${attr(f.name)}">📎 ${attr(f.name.slice(0, 16))}</a>`).join('');
-  const empty = (sc.pics && sc.pics.length) ? '' : `<div class="no-pic">Foto ${pc}× — auf GENERATE PICS</div>`;
+  const imgRefs = (sc.files || []).filter((f) => f.kind === 'image').length;
+  const empty = (sc.pics && sc.pics.length) ? '' : `<div class="no-pic">${pc ? 'Foto ' + pc + '× — auf GENERATE PICS' : '0 Fotos gewählt — nur Video/Text'}</div>`;
   return `
 <div class="scene-card" data-scene="${sc.id}" draggable="true">
   <div class="scene-head">
     <div class="scene-num">${i + 1}</div>
+    <span class="scene-time badge gold" title="Position im Film">${fmtTime(t0)}–${fmtTime(t1)}</span>
     <div class="dur-wrap">
-      <span class="mini">Dauer<span class="help" data-tip="Clip-Länge in Sekunden (1–15). Ab 15 s werden automatisch 3 Fotos statt 2 erzeugt.">?</span></span>
+      <span class="mini">Dauer</span>
       <input type="range" min="1" max="15" step="1" value="${sc.duration || 6}" data-field="duration" style="flex:1">
       <span class="badge gold"><b class="dur-out">${sc.duration || 6}</b> s</span>
     </div>
-    <select data-field="photoCount" style="width:130px">
-      <option value="0"${auto ? ' selected' : ''}>Fotos: auto</option>
+    <select data-field="photoCount" style="width:118px" title="Fotos pro Szene — auto: 2, ab 15 s 3">
+      <option value=""${sc.photoCount == null ? ' selected' : ''}>Fotos: auto</option>
+      <option value="0"${sc.photoCount === 0 ? ' selected' : ''}>0 Fotos</option>
       <option value="2"${sc.photoCount === 2 ? ' selected' : ''}>2 Fotos</option>
       <option value="3"${sc.photoCount === 3 ? ' selected' : ''}>3 Fotos</option>
     </select>
     <span class="badge">${pc} Fotos</span>
     <button class="rm" data-remove="${sc.id}" title="Szene entfernen">✕</button>
   </div>
-  <div class="scene-grid">
-    <label>Was passiert <span class="help" data-tip="Die Handlung der Szene — konkret beschrieben. Je genauer, desto besser die Bilder.">?</span><input data-field="what" value="${attr(sc.what)}" placeholder="Handlung, Geschehen…"></label>
-    <label>Wann <span class="help" data-tip="Tageszeit, Epoche oder Timing — z. B. „Nacht“, „80er“, „im Finale“.">?</span><input data-field="when" value="${attr(sc.when)}" placeholder="Tageszeit, Epoche, Timing…"></label>
-    <label>Wo <span class="help" data-tip="Ort oder Kulisse der Szene — z. B. „Bühne“, „Dachkante“, „Studio“.">?</span><input data-field="where" value="${attr(sc.where)}" placeholder="Ort, Kulisse…"></label>
-    <label>Wie die Szene aussehen soll <span class="help" data-tip="Bildsprache + Stimmung — z. B. „neon, hart, kontrastreich“. Wird direkt in den Bild-Prompt übernommen.">?</span><input data-field="look" value="${attr(sc.look)}" placeholder="Bildsprache, Stimmung…"></label>
+  <div class="scene-castline">
+    <label>👤 Personen<span class="help" data-tip="Wer ist in der Szene — z. B. „Max, Lena“. Die Regie-Analyse erkennt das automatisch aus dem Drehbuch.">?</span><input data-field="persons" value="${attr(sc.persons || '')}" placeholder="Personen in der Szene…"></label>
+    <label>🎭 Artist<span class="help" data-tip="Künstler/Persona der Szene (Musik-Artist, News-Sprecher …) — für Face-Lock und Auftritt.">?</span><input data-field="artist" value="${attr(sc.artist || '')}" placeholder="Artist / Persona…"></label>
   </div>
-  <label style="margin-top:8px">Kamera-Preset (überschreibt Global)<span class="help" data-tip="Setzt Bewegung+Winkel+Objektiv+Licht für NUR diese Szene. „(Global)" = Einstellung aus der Seitenleiste gilt.">?</span>
-    <select data-field="camPreset">
-      <option value="">(Global${state.project.cameraPreset ? ' — ' + attr(((state.cfg.camera_presets || []).find((p) => p.id === state.project.cameraPreset) || {}).label || '') : ''})</option>
-      ${(state.cfg.camera_presets || []).map((p) => `<option value="${p.id}"${sc.cameraPreset === p.id ? ' selected' : ''}>${p.label}</option>`).join('')}
-    </select>
+  <label class="scene-text">Szenentext (Drehbuch)<span class="help" data-tip="Ganz normaler Drehbuch-Text der Szene (0–15 s). Die Analyse füllt daraus automatisch alle Details unten (Winkel, Effekte, Tag/Ort …).">?</span>
+    <textarea data-field="text" rows="3" placeholder="Was passiert in der Szene — ganz normales Drehbuch…">${attr(sc.text || sc.what || '')}</textarea>
   </label>
-  <div class="scene-cams">
-    <label>Kamera-Bewegung<select data-field="cam.movement">${opt(cams.movement, ecam.movement)}</select></label>
-    <label>Winkel<select data-field="cam.angle">${opt(cams.angle, ecam.angle)}</select></label>
-    <label>Objektiv<select data-field="cam.lens">${opt(cams.lens, ecam.lens)}</select></label>
-    <label>Licht<select data-field="cam.light">${opt(cams.light, ecam.light)}</select></label>
-  </div>
-  <div class="scene-cams" style="grid-template-columns:1fr 1fr 1fr">
-    <label>Übergang (in diese Szene)<span class="help" data-tip="Wie von der VORHERIGEN in DIESE Szene geschnitten wird — pro Szene einzeln einstellbar.">?</span><select data-field="transition">${transOpt(sc.transition || 'crossfade')}</select></label>
-    <label>Effekt<span class="help" data-tip="Bild-Look nur für diese Szene — z. B. Filmkorn, Glitch, Zeitlupe.">?</span><select data-field="effect">${fxOpt(sc.effect || '')}</select></label>
-    <label>🎬 Look<span class="help" data-tip="Color-Grading nur für diese Szene — z. B. Warm, Teal &amp; Orange, Vintage. Leer = globaler Look aus der Style-Seite.">?</span><select data-field="look"><option value="">Global</option>${lookOpt(sc.look || '')}</select></label>
-  </div>
-  <div class="cast-row"><span class="mini">Cast:</span>${(state.project.cast || []).map((c) => `<button class="chip${(sc.cast || []).includes(c.id) ? ' active' : ''}" data-scenecast="${c.id}">${attr(c.name)}</button>`).join('') || '<span class="mini">— (Cast in 1b anlegen)</span>'}</div>
-  <label style="margin-top:10px">Lipsync-Text für diese Szene<span class="help" data-tip="Sprechtext dieser Szene — Basis für Untertitel, Voice-Over und Lippen-Sync. Bei Musikvideo = Songtext-Passage.">?</span>
-    <input data-field="lipsync.text" value="${attr((sc.lipsync || {}).text)}" placeholder="Sprechertext dieser Szene (für News oder Musikvideo)…">
-  </label>
-  <div class="scene-pics">${pics}${empty}${sfiles}<button class="ghost" data-scenelink="${sc.id}" title="Datei vom Gerät zu dieser Szene hängen">＋ Datei</button></div>
+  <details class="scene-details"><summary>⚙️ Details — werden von der Analyse automatisch gefüllt</summary>
+    <div class="scene-grid">
+      <label>Was (Kurzform)<span class="help" data-tip="Kurzform der Handlung — fließt direkt in den Bild-Prompt.">?</span><input data-field="what" value="${attr(sc.what)}" placeholder="Kurzform der Handlung…"></label>
+      <label>Wann<span class="help" data-tip="Tageszeit, Epoche oder Timing — z. B. „Nacht“, „80er“, „im Finale“.">?</span><input data-field="when" value="${attr(sc.when)}" placeholder="Tageszeit, Epoche, Timing…"></label>
+      <label>Wo<span class="help" data-tip="Ort oder Kulisse der Szene — z. B. „Bühne“, „Dachkante“, „Studio“.">?</span><input data-field="where" value="${attr(sc.where)}" placeholder="Ort, Kulisse…"></label>
+      <label>Look / Bildsprache<span class="help" data-tip="Bildsprache + Stimmung — z. B. „neon, hart, kontrastreich“. Wird direkt in den Bild-Prompt übernommen.">?</span><input data-field="look" value="${attr(sc.look)}" placeholder="Bildsprache, Stimmung…"></label>
+    </div>
+    <label>Kamera-Preset (überschreibt Global)<span class="help" data-tip="Setzt Bewegung+Winkel+Objektiv+Licht für NUR diese Szene. „(Global)“ = Einstellung aus der Seitenleiste gilt.">?</span>
+      <select data-field="camPreset">
+        <option value="">(Global${state.project.cameraPreset ? ' — ' + attr(((state.cfg.camera_presets || []).find((p) => p.id === state.project.cameraPreset) || {}).label || '') : ''})</option>
+        ${(state.cfg.camera_presets || []).map((p) => `<option value="${p.id}"${sc.cameraPreset === p.id ? ' selected' : ''}>${p.label}</option>`).join('')}
+      </select>
+    </label>
+    <div class="scene-cams">
+      <label>Kamera-Bewegung<select data-field="cam.movement">${opt(cams.movement, ecam.movement)}</select></label>
+      <label>Winkel<select data-field="cam.angle">${opt(cams.angle, ecam.angle)}</select></label>
+      <label>Objektiv<select data-field="cam.lens">${opt(cams.lens, ecam.lens)}</select></label>
+      <label>Licht<select data-field="cam.light">${opt(cams.light, ecam.light)}</select></label>
+    </div>
+    <div class="scene-cams" style="grid-template-columns:1fr 1fr 1fr">
+      <label>Übergang (in diese Szene)<span class="help" data-tip="Wie von der VORHERIGEN in DIESE Szene geschnitten wird — pro Szene einzeln einstellbar.">?</span><select data-field="transition">${transOpt(sc.transition || 'crossfade')}</select></label>
+      <label>Effekt<span class="help" data-tip="Bild-Look nur für diese Szene — z. B. Filmkorn, Glitch, Zeitlupe.">?</span><select data-field="effect">${fxOpt(sc.effect || '')}</select></label>
+      <label>🎬 Film-Look<span class="help" data-tip="Color-Grading nur für diese Szene — z. B. Warm, Teal &amp; Orange, Vintage. Leer = globaler Look aus der Style-Seite.">?</span><select data-field="lookPreset"><option value="">Global</option>${lookOpt(sc.lookPreset || '')}</select></label>
+    </div>
+    <div class="cast-row"><span class="mini">Cast:</span>${(state.project.cast || []).map((c) => `<button class="chip${(sc.cast || []).includes(c.id) ? ' active' : ''}" data-scenecast="${c.id}">${attr(c.name)}</button>`).join('') || '<span class="mini">— (Cast in 1b anlegen)</span>'}</div>
+    <label style="margin-top:8px">Lipsync-Text für diese Szene<span class="help" data-tip="Sprechtext dieser Szene — Basis für Untertitel, Voice-Over und Lippen-Sync. Bei Musikvideo = Songtext-Passage.">?</span>
+      <input data-field="lipsync.text" value="${attr((sc.lipsync || {}).text)}" placeholder="Sprechertext dieser Szene (für News oder Musikvideo)…">
+    </label>
+  </details>
+  <div class="scene-pics">${pics}${empty}${sfiles}<button class="ghost" data-scenelink="${sc.id}" title="Referenz-Datei zu dieser Szene — max. 3 Bilder pro Szene">＋ Referenz</button><span class="mini">${imgRefs}/3 Referenzen</span></div>
   ${picsB ? `<div class="mini" style="margin-top:6px">Variante B (Style-Test):</div><div class="scene-pics">${picsB}</div>` : ''}
   <div class="scene-comments">${((state.project.comments || []).filter((c) => c.scene === sc.id)).map((c) => `<span class="comment-chip" title="${attr(c.by + ' · ' + new Date(c.at).toLocaleString())}">💬 ${attr(c.text)}</span>`).join('')}<button class="ghost mini" data-scenecomment="${sc.id}" title="Kommentar zu dieser Szene (Team-Review)">💬</button></div>
 </div>`;
@@ -1011,6 +1039,23 @@ function analyzeScript() {
     }
   }
 
+  // Regie-Analyse: pro Szene ALLE leeren Felder aus dem Szenentext setzen (Winkel, Effekte, Tag/Ort, Personen …)
+  let filled = 0;
+  (state.project.scenes || []).forEach((sc) => {
+    const before = JSON.stringify([sc.what, sc.when, sc.where, sc.look, sc.persons, sc.artist, sc.camera, sc.effect, sc.transition, (sc.lipsync || {}).text]);
+    const o = { camera: {}, lipsync: { text: '' } };
+    extractSceneBits(o, sc.text || sc.what || '');
+    ['what', 'when', 'where', 'look', 'persons', 'artist', 'effect'].forEach((k) => {
+      if (!sc[k] && o[k]) sc[k] = o[k];
+    });
+    if (!sc.cameraPreset && o.cameraPreset) sc.cameraPreset = o.cameraPreset;
+    if (o.camera && Object.keys(o.camera).length) sc.camera = Object.assign({}, o.camera, sc.camera || {});
+    if (!(sc.lipsync || {}).text && o.lipsync.text) sc.lipsync = { text: o.lipsync.text };
+    if (o._castNames && !(sc.cast || []).length) sc.cast = o._castNames.map((n) => ensureCast(n).id);
+    if (JSON.stringify([sc.what, sc.when, sc.where, sc.look, sc.persons, sc.artist, sc.camera, sc.effect, sc.transition, (sc.lipsync || {}).text]) !== before) filled++;
+  });
+  if (filled) found.push(filled + ' Szenen automatisch gefüllt (Kamera, Personen, Effekte, Tag/Ort …)');
+
   // Vibe zuletzt anwenden (setzt Kamera/Übergang/Effekt-Defaults auf die Szenen)
   if (vibe) applyVibe(vibe.id);
 
@@ -1423,9 +1468,9 @@ function emptyScene(duration) {
     what: '', when: '', where: '', look: '',
     camera: {},
     lipsync: { text: '' },
-    transition: state.project.transitionDefault || 'crossfade',
+    transition: (state.project && state.project.transitionDefault) || 'crossfade',
     effect: '',
-    photoCount: 0,
+    persons: '', artist: '', text: '',
     pics: []
   };
 }
@@ -1451,6 +1496,137 @@ function plan3() {
 }
 
 // ---- Text → Szenen (reine Textdateien) ----
+function extractSceneBits(o, blockText) {
+  const b = String(blockText || '');
+  o.camera = o.camera || {};
+  o.lipsync = o.lipsync || { text: '' };
+  const cams = (state.cfg && state.cfg.camera) || {};
+  const lo = (arr) => (arr || []).map((x) => String(x).toLowerCase());
+  const camFrom = (v) => {
+    const vlow = String(v).toLowerCase();
+    const preset = ((state.cfg && state.cfg.camera_presets) || []).find((x) =>
+      vlow.includes(x.id) || vlow.includes(x.label.toLowerCase().replace(/[^a-z0-9äöüß ]/g, ''))
+    );
+    if (preset) { o.cameraPreset = preset.id; o.camera = Object.assign({}, preset.camera); return; }
+    vlow.split(/[\s,/()]+/).filter(Boolean).forEach((t) => {
+      if (lo(cams.movement).includes(t)) o.camera.movement = t;
+      else if (lo(cams.angle).includes(t)) o.camera.angle = t;
+      else if (lo(cams.lens).includes(t)) o.camera.lens = t;
+      else if (lo(cams.light).includes(t)) o.camera.light = t;
+    });
+  };
+  const personsSet = new Set();
+  const dial = [];
+  const action = [];
+  let artist = '';
+  const lines = b.split('\n');
+  for (let li = 0; li < lines.length; li++) {
+    let ln = lines[li].trim();
+    if (!ln) continue;
+    let m;
+    // Szene-Überschrift: SZENE 3 – INT. ORT – ZEIT
+    const DAYRE = /\b(bei Nacht|nachts|Nacht|Morgen|Abend|Dämmerung|Dämmerlicht|Sonnenuntergang|Tag|mittags|NIGHT|DAY|MORNING|EVENING|DUSK|SUNSET)\b/i;
+    const parseHead = (headIn) => {
+      let head = String(headIn || '');
+      const dm = head.match(/[\(\[]\s*(\d{1,2})\s*(?:s|sek|sek\.|sec)/i);
+      if (dm && !o.duration) o.duration = Math.max(1, Math.min(15, parseInt(dm[1], 10)));
+      head = head.replace(/[\(\[]\s*\d{1,2}\s*(?:s|sek|sek\.|sec)[^)\]]*[\)\]]/ig, '').trim();
+      const wm = head.match(DAYRE);
+      if (wm && !o.when) o.when = wm[1];
+      const h2 = head.replace(/^(INT\.?|EXT\.?|INT\/EXT\.?)\s*/i, '');
+      const parts = h2.split(/\s*[–—\-|]\s*/);
+      if (parts[1] && parts[1].trim() && !o.when) {
+        const wm2 = parts[1].match(DAYRE);
+        if (wm2) o.when = wm2[1]; else o.when = parts[1].trim();
+      }
+      let w = (parts[0] || '').replace(DAYRE, '').replace(/\s+/g, ' ').trim();
+      if (w && !o.where) o.where = w;
+    };
+    m = ln.match(/^(SZENE|SCENE|TEIL|PART)\s*\d+\s*[:.\-–—]?\s*(.*)$/i);
+    if (m) { parseHead(m[2]); continue; }
+    m = ln.match(/^(INT\.?|EXT\.?|INT\/EXT\.?)\s+(.*)$/i);
+    if (m) { parseHead(m[2]); continue; }
+    // Dauer: (8 s) [8s] Dauer: 8
+    if (/^[-–—=_*#]+$/.test(ln)) continue;
+    m = ln.match(/(?:\(|\[)\s*(\d{1,2})\s*(?:s|sek|sek\.|sec)[^)\]]*(?:\)|\])/i) || ln.match(/(?:Dauer|DUR|Duration)\s*[:=]\s*(\d{1,2})[^,;)]*/i);
+    if (m) { o.duration = Math.max(1, Math.min(15, parseInt(m[1], 10))); ln = ln.replace(m[0], ' ').trim(); }
+    m = ln.match(/[\(\[]\s*([0-3])\s*(?:Foto|Fotos|Pics?|Bilder?)[^)\]]*(?:\)|\])/i);
+    if (m) { o.photoCount = parseInt(m[1], 10); ln = ln.replace(m[0], ' ').trim(); }
+    ln = ln.replace(/[\(\[,;]+\s*[\)\],;]*$/g, '').replace(/\(\s*\)/g, '').replace(/\s{2,}/g, ' ').trim();
+    if (!ln) continue;
+    // Personen / Cast
+    m = ln.match(/^(Personen|Cast|Besetzung|Mit|Darsteller|Actors?)\s*:\s*(.+)$/i);
+    if (m) { m[2].split(/[,;/&+]| und /i).map((x) => x.trim()).filter(Boolean).forEach((n) => personsSet.add(n)); continue; }
+    m = ln.match(/^(Artist|Persona|Künstler|Kuenstler|Sprecher)\s*:\s*(.+)$/i);
+    if (m) { artist = m[2].trim(); continue; }
+    // Kamera: Kamera: … oder Klammer am Satzende (dolly, low, 35mm, neon)
+    m = ln.match(/^\(?\s*(?:Kamera|Camera|Kamerafahrt|Schwenk|Shot)\s*:\s*(.+?)\)?$/i);
+    if (m) { camFrom(m[1]); continue; }
+    m = ln.match(/\(([^()]{3,60})\)\s*$/);
+    if (m && /dolly|orbit|handheld|statisch|zoom|pan|tilt|crane|low|high|dutch|eye|24mm|35mm|50mm|85mm|200mm|neon|golden|mond|studio|close|weit|fahrt/i.test(m[1])) {
+      camFrom(m[1]);
+      ln = ln.replace(/\s*\([^()]{3,60}\)\s*$/, '').trim();
+      if (!ln) continue;
+    }
+    // Look
+    m = ln.match(/^(Look|Stil|Style|Farbwelt|Bildsprache)\s*:\s*(.+)$/i);
+    if (m) { if (!o.look) o.look = m[2].trim(); continue; }
+    // Effekt
+    m = ln.match(/^(Effekt|FX|Effect)\s*:\s*(.+)$/i);
+    if (m) {
+      const known = ((state.cfg && state.cfg.effects) || []).map((e) => e.id);
+      const hit = m[2].toLowerCase().split(/[\s,/]+/).find((x) => known.includes(x));
+      if (hit) o.effect = hit;
+      continue;
+    }
+    // Übergang
+    m = ln.match(/^(Übergang|Uebergang|Transition|Blend|Schnitt)\s*:\s*(.+)$/i);
+    if (m) {
+      const vlow = m[2].toLowerCase();
+      const knownT = (state.cfg && state.cfg.transitions) || [];
+      const hit = knownT.find((t) => vlow.includes(t.id) || vlow.includes(t.label.toLowerCase().split(' ')[0]));
+      if (hit) o.transition = hit.id;
+      else if (/crossfade|überblend|ueberblend|dissolve/i.test(vlow)) o.transition = 'crossfade';
+      continue;
+    }
+    if (/^(CUT TO|CUT:|HARTER SCHNITT)/i.test(ln)) { const t = ((state.cfg && state.cfg.transitions) || []).find((x) => x.id !== 'crossfade'); if (t) o.transition = t.id; continue; }
+    if (/^(FADE (IN|OUT|TO)|DISSOLVE|ÜBERBLENDUNG|UEBERBLENDUNG|CROSSFADE|BLEND)/i.test(ln)) { o.transition = 'crossfade'; continue; }
+    // Sprecher (GROSSBUCHSTABEN) — Dialog in der Folgezeile
+    if (/^[A-ZÄÖÜ][A-ZÄÖÜ .'-]{1,26}$/.test(ln) && ln === ln.toUpperCase() && !/^(INT|EXT|SZENE|SCENE|CUT|FADE|DISSOLVE|LOOK|KAMERA)/.test(ln)) {
+      personsSet.add(ln.trim());
+      const nxt = (lines[li + 1] || '').trim();
+      if (nxt && !/^(SZENE|SCENE|INT|EXT|\(|\[|[A-ZÄÖÜ][A-ZÄÖÜ .'-]{1,26}$)/.test(nxt) && nxt.length < 200) { dial.push(nxt); li++; }
+      continue;
+    }
+    m = ln.match(/^(Spricht|Text|Lipsync|Dialog|Sagt)\s*:\s*(.+)$/i);
+    if (m) { dial.push(m[2].trim()); continue; }
+    action.push(ln);
+  }
+  if (personsSet.size) {
+    const merged = new Set([...(o.persons || '').split(',').map((x) => x.trim()).filter(Boolean), ...personsSet]);
+    o.persons = [...merged].join(', ');
+  }
+  if (artist) o.artist = o.artist || artist;
+  const act = action.join(' ').replace(/\s+/g, ' ').trim();
+  if (act) {
+    if (!o.text) o.text = act;
+    if (!o.what) o.what = act.slice(0, 160);
+    if (!o.look) {
+      const lm = act.match(/(?:Look|Stil|Bildsprache)\s*:\s*([^,.;]+)/i);
+      if (lm) o.look = lm[1].trim();
+    }
+    const wm = act.match(/\b(bei Nacht|nachts|Nacht|Morgen|Abend|Dämmerung|Dämmerlicht|Tag|mittags|Sonnenuntergang|NIGHT|DAY|MORNING|EVENING|DUSK|SUNSET)\b/i);
+    if (wm && !o.when) o.when = wm[1];
+  }
+  if (dial.length && !(o.lipsync.text || '').trim()) o.lipsync.text = dial.join(' ');
+  if (!o.text && dial.length) {
+    o.text = dial.join(' ');
+    if (!o.what) o.what = o.text.slice(0, 160);
+  }
+  const names = (o.persons || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (names.length) o._castNames = names;
+  return o;
+}
 function parseTextToScenes(raw, defaultSec) {
   const text = String(raw || '').replace(/\r/g, '').trim();
   if (!text) return [];
@@ -1458,7 +1634,20 @@ function parseTextToScenes(raw, defaultSec) {
   const scenes = [];
   const mk = (o) => Object.assign(emptyScene(defaultSec), o);
 
-  if (structured) {
+  // Regie-Drehbuch: Szenen über Überschriften (SZENE n / INT./EXT. / ---) teilen
+  const hasHeadings = /^\s*(SZENE|SCENE)\s*\d+/im.test(text) || /^\s*(INT\.?|EXT\.?)\s+\S/im.test(text) || /\n\s*-{3,}\s*\n/.test('\n' + text);
+  if (hasHeadings) {
+    let blocks = text.split(/(?=^\s*(?:SZENE|SCENE)\s*\d+)/im);
+    if (blocks.length <= 1) blocks = text.split(/\n\s*-{3,}\s*\n/);
+    if (blocks.length <= 1) blocks = text.split(/(?=^\s*(?:INT\.?|EXT\.?)\s+\S)/im);
+    blocks.map((b2) => b2.trim()).filter(Boolean).forEach((b2) => {
+      if (/^(PROJEKT|TITEL|TITLE|PROJECT|FORMAT|GENRE|LOG ?LINE)\s*:/i.test(b2)) return;
+      const o = { camera: {}, lipsync: { text: '' } };
+      extractSceneBits(o, b2);
+      if (o.text || o.what || o.where || o.persons) scenes.push(mk(o));
+    });
+  }
+  if (!scenes.length && structured) {
     text.split(/\n\s*\n+/).forEach((b) => {
       const o = { camera: {}, lipsync: { text: '' } };
       b.split('\n').forEach((ln) => {
@@ -1565,11 +1754,12 @@ function bindSceneEvents() {
     if (f === 'duration') {
       sc.duration = parseInt(e.target.value, 10);
       card.querySelector('.dur-out').textContent = sc.duration;
-      const pc = sc.photoCount || (sc.duration >= (state.cfg.scene_sec.long_at || 15) ? 3 : 2);
-      card.querySelector('.badge:not(.gold)').textContent = pc + ' Fotos';
+      card.querySelector('.badge:not(.gold)').textContent = resolvedPhotos(sc) + ' Fotos';
       updateTotals();
     } else if (f === 'photoCount') {
-      sc.photoCount = parseInt(e.target.value, 10) || 0;
+      const v2 = e.target.value;
+      if (v2 === '') delete sc.photoCount;
+      else sc.photoCount = parseInt(v2, 10) || 0;
       renderScenes();
     } else if (f === 'camPreset') {
       sc.cameraPreset = e.target.value;
@@ -2400,6 +2590,12 @@ function bind() {
     const sid = state.sceneFileTarget;
     $('#sceneFileInput').value = '';
     if (!f || !sid) return;
+    const scPre = (state.project.scenes || []).find((x) => x.id === sid);
+    if (f.type && f.type.indexOf('image/') === 0 && scPre && (scPre.files || []).filter((x) => x.kind === 'image').length >= 3) {
+      $('#prodStatus').textContent = 'Max. 3 Referenzbilder pro Szene — erst eines entfernen.';
+      $('#prodStatus').style.color = 'var(--err)';
+      return;
+    }
     try {
       await api(`/projects/${state.project.id}/upload?kind=scene`, { method: 'POST', body: f, headers: { 'X-File-Name': encodeURIComponent(f.name) } });
       state.project = await api('/projects/' + state.project.id);

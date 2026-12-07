@@ -24,13 +24,14 @@ const ROLES = ['ESTABLISHING SHOT', 'DETAIL / CLOSE', 'ALTERNATE ANGLE'];
 
 function photoCount(scene, cfg) {
   const m = (cfg && cfg.scene_sec) || {};
-  if (scene.photoCount) return Math.max(1, Math.min(4, scene.photoCount));
+  if (scene.photoCount === 0) return 0;
+  if (scene.photoCount) return Math.max(1, Math.min(3, scene.photoCount));
   return (scene.duration || 1) >= (m.long_at || 15) ? (m.photos_long || 3) : (m.photos || 2);
 }
 
 // Caption-Teilstücke pro Foto (fürs Brennen + Player-Untertitel)
 function captionParts(sc, n) {
-  const text = (sc.lipsync && sc.lipsync.text) || sc.what || '';
+  const text = (sc.lipsync && sc.lipsync.text) || sc.text || sc.what || '';
   if (!text) return [];
   const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
   const out = [];
@@ -349,7 +350,7 @@ async function generatePics(project, filesDir, cfg, opts) {
     for (let k = 0; k < n; k++) {
       sc._capText = burn ? (caps[k] || '') : '';
       const fname = `${sc.id}_${k + 1}.svg`;
-      const prompt = [sc.what, sc.look, sc.where, sc.when, style.label, cam.movement, cam.lens, cam.light].filter(Boolean).join(', ');
+      const prompt = [sc.text || sc.what, (sc.text && sc.what && sc.what !== sc.text) ? sc.what : '', sc.look, sc.lookPreset, sc.where, sc.when, style.label, cam.movement, cam.lens, cam.light].filter(Boolean).join(', ');
       const photoData = await tryGenImage(cfg, prompt, w, h);
       fs.writeFileSync(path.join(picsDir, fname), makePicSVG(sc, k, style, cam, w, h, { photoData, brandColor }));
       list.push(fname);
@@ -359,14 +360,14 @@ async function generatePics(project, filesDir, cfg, opts) {
     if (variant === 'B') {
       sc.picsB = list;
     } else {
-      sc.photoCount = photoCount(sc, cfg);
+      sc._resolvedPhotos = photoCount(sc, cfg);
       sc.pics = list;
     }
     // Video-KI (img2vid): pro Szene ein Bewegungs-Clip — Fehlschlag → Szene bleibt Foto-Clip
     if (variant !== 'B' && opts.video) {
       const vidsDir = path.join(filesDir, 'vids');
       fs.mkdirSync(vidsDir, { recursive: true });
-      const vprompt = [sc.what, sc.look, sc.where, sc.when, style.label, cam.movement, 'cinematic motion'].filter(Boolean).join(', ');
+      const vprompt = [sc.text || sc.what, (sc.text && sc.what && sc.what !== sc.text) ? sc.what : '', sc.look, sc.lookPreset, sc.where, sc.when, style.label, cam.movement, 'cinematic motion'].filter(Boolean).join(', ');
       const vbuf = await tryGenVideo(cfg, vprompt, w, h);
       if (vbuf && vbuf.length > 1024) {
         const vname = sc.id + '.mp4';

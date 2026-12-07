@@ -342,7 +342,7 @@
   "transitions": [
     {
       "id": "crossfade",
-      "label": "Nahtlos (Crossfade)"
+      "label": "Crossfade (Überblende)"
     },
     {
       "id": "cut",

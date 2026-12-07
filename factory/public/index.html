@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0b0b0b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=20261207f">
+<link rel="stylesheet" href="style.css?v=20261207g">
 <style>
   /* Sicherheitsregel direkt im Dokument: hidden MUSS gewinnen (egal was der Cache liefert) */
   [hidden] { display: none !important; }
@@ -306,7 +306,7 @@
     <div class="panel">
       <h3 id="flow-scenes">2b · Szenen — Clips von <b>1–15 s</b> <span id="totalInfo" class="mini"></span><span class="help" data-tip="Jede Szene = 1–15 s Clip mit 2–3 Fotos. Szenen-Zahl unbegrenzt. Alles pro Szene einzeln steuerbar.">?</span></h3>
       <p class="hint">Klick auf <b>+ Szene</b> → das nächste Feld erscheint. <b>Keine Grenze</b> — auch 100 × 15 s, wenn Drehbuch und Settings stimmen.
-        Pro Szene <b>2 Fotos</b>, ab <b>15 s automatisch 3 Fotos</b> für bessere Verarbeitung in die Videoszene.</p>
+        Pro Szene <b>auto 2 Fotos</b> (bei <b>15 s automatisch 3</b>) — wählbar <b>0 / 2 / 3</b>, plus <b>max. 3 Referenzbilder</b> pro Szene. Szenen als ganz normales Drehbuch: Timestamp, Personen/Artist, Szenentext.</p>
       <div class="row">
         <button id="btnAddScene" class="primary big">+ Szene<span class="help" data-tip="Fügt eine einzelne Szene hinzu (Dauer 1–15 s, ab 15 s automatisch 3 Fotos).">?</span></button>
         <button id="btnAdd10" class="ghost">+10 Szenen<span class="help" data-tip="Fügt 10 Szenen auf einmal hinzu — die Szenen-Zahl ist unbegrenzt.">?</span></button>
@@ -770,7 +770,7 @@
   </div>
 </div>
 
-<script src="app.v2.js?v=20261207f"></script>
+<script src="app.v2.js?v=20261207g"></script>
 <script>
   /* Modal-Absicherung inline (funktioniert auch bei gecachtem app.js) */
   document.addEventListener('click', function (e) {
