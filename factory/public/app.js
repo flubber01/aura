@@ -134,6 +134,12 @@ async function loadCfg() {
   const st = (c.bindings && c.bindings.stock) || {};
   $('#stockToken').value = st.token || '';
   $('#stockProvider').value = st.provider || 'pexels';
+  const nt = (c.bindings && c.bindings.notify) || {};
+  if ($('#epNotify')) $('#epNotify').value = nt.endpoint || '';
+  if ($('#epNotifyToken')) $('#epNotifyToken').value = nt.token || '';
+  if ($('#lookSel')) $('#lookSel').innerHTML = (c.looks || []).map((l) => `<option value="${l.id}">${l.label}</option>`).join('');
+  if ($('#profSel')) $('#profSel').innerHTML = '<option value="">— keins —</option>' + (c.profiles || []).map((p) => `<option value="${p.id}">${p.label}</option>`).join('');
+  if ($('#sfxType')) $('#sfxType').innerHTML = (c.sfx_types || []).map((s) => `<option value="${s.id}">${s.label}</option>`).join('');
   const bk = c.brand_kit || {};
   $('#brandColor').value = bk.color || '#d4af37';
   $('#brandColor2').value = bk.color2 || '#0b0b0b';
@@ -159,7 +165,8 @@ async function saveCfg() {
   p.translate = p.translate || {};
   p.translate.endpoint = $('#epTranslate').value.trim();
   state.cfg.bindings = Object.assign({}, state.cfg.bindings, {
-    stock: { provider: $('#stockProvider').value, token: $('#stockToken').value.trim() }
+    stock: { provider: $('#stockProvider').value, token: $('#stockToken').value.trim() },
+    notify: { endpoint: ($('#epNotify') && $('#epNotify').value.trim()) || '', token: ($('#epNotifyToken') && $('#epNotifyToken').value.trim()) || '' },
   });
   const brand_kit = {
     color: $('#brandColor').value,
@@ -249,6 +256,8 @@ function renderStyle() {
   $('#styleCustom').value = st.custom || '';
   $('#resSel').value = st.resolution || '1280x720';
   $('#fpsSel').value = String(st.fps || 24);
+  if ($('#lookSel')) $('#lookSel').value = st.look || '';
+  if ($('#profSel')) $('#profSel').value = state.project.exportProfile || '';
 }
 function renderCamera() {
   const cam = state.project.camera || {};
@@ -312,6 +321,10 @@ function fxOpt(v) {
   return `<option value="">kein Effekt</option>` + (state.cfg.effects || []).map((e) =>
     `<option value="${e.id}"${e.id === v ? ' selected' : ''}>${e.label}</option>`).join('');
 }
+function lookOpt(v) {
+  return (state.cfg.looks || []).map((l) =>
+    `<option value="${l.id}"${l.id === v ? ' selected' : ''}>${l.label}</option>`).join('');
+}
 
 function sceneCard(sc, i) {
   const auto = !sc.photoCount || sc.photoCount === 0;
@@ -360,9 +373,10 @@ function sceneCard(sc, i) {
     <label>Objektiv<select data-field="cam.lens">${opt(cams.lens, ecam.lens)}</select></label>
     <label>Licht<select data-field="cam.light">${opt(cams.light, ecam.light)}</select></label>
   </div>
-  <div class="scene-cams" style="grid-template-columns:1fr 1fr">
+  <div class="scene-cams" style="grid-template-columns:1fr 1fr 1fr">
     <label>Übergang (in diese Szene)<span class="help" data-tip="Wie von der VORHERIGEN in DIESE Szene geschnitten wird — pro Szene einzeln einstellbar.">?</span><select data-field="transition">${transOpt(sc.transition || 'crossfade')}</select></label>
     <label>Effekt<span class="help" data-tip="Bild-Look nur für diese Szene — z. B. Filmkorn, Glitch, Zeitlupe.">?</span><select data-field="effect">${fxOpt(sc.effect || '')}</select></label>
+    <label>🎬 Look<span class="help" data-tip="Color-Grading nur für diese Szene — z. B. Warm, Teal &amp; Orange, Vintage. Leer = globaler Look aus der Style-Seite.">?</span><select data-field="look"><option value="">Global</option>${lookOpt(sc.look || '')}</select></label>
   </div>
   <div class="cast-row"><span class="mini">Cast:</span>${(state.project.cast || []).map((c) => `<button class="chip${(sc.cast || []).includes(c.id) ? ' active' : ''}" data-scenecast="${c.id}">${attr(c.name)}</button>`).join('') || '<span class="mini">— (Cast in 1b anlegen)</span>'}</div>
   <label style="margin-top:10px">Lipsync-Text für diese Szene<span class="help" data-tip="Sprechtext dieser Szene — Basis für Untertitel, Voice-Over und Lippen-Sync. Bei Musikvideo = Songtext-Passage.">?</span>
@@ -441,20 +455,50 @@ function renderInsights() {
     const bestA = Object.entries(byHour).sort((a, b) => (b[1].v / b[1].n) - (a[1].v / a[1].n))[0];
     anLine = '📈 Analytics (' + an.length + ' Posts): beste Plattform ' + (bestPlat ? bestPlat[0] + ' (~' + Math.round(bestPlat[1].v / bestPlat[1].n) + ' Views)' : '—') + (bestA ? ' · bester Tag ' + bestA[0] + ' (~' + Math.round(bestA[1].v / bestA[1].n) + ' Views)' : '');
   }
+  // 🧪 A/B-Sieger aus Analytics (Einträge mit A/B-Marker)
+  const exps = (state.project && state.project.experiments) || [];
+  let expLine = '';
+  if (exps.length && an.length) {
+    const e = exps[exps.length - 1];
+    const va = an.filter((x) => x.ab === 'A').reduce((a, x) => a + (x.views || 0), 0);
+    const vb = an.filter((x) => x.ab === 'B').reduce((a, x) => a + (x.views || 0), 0);
+    if (va || vb) expLine = '🧪 A/B-Experiment (' + e.platform + '): A ' + va + ' vs B ' + vb + ' Views → ' + (va === vb ? 'noch offen' : (va > vb ? 'A führt — Variante A als Standard nehmen' : 'B führt — Variante B als Standard nehmen'));
+  }
   box.innerHTML = [
     '📁 ' + projs.length + ' Projekte · ' + done + ' mit fertigem Video · ' + pics + ' Szenen gesamt',
     '📅 Planung: ' + items.length + ' Postings · ' + sent + ' gesendet · ' + due + ' fällig · ' + failed + ' fehlgeschlagen',
     bestDay ? '⭐ Dein stärkster Posting-Tag: ' + bestDay[0] + ' (' + bestDay[1] + ' Postings)' : '⭐ Noch keine Posting-Muster — Plane ein paar Termine, dann erscheinen Empfehlungen.',
     anLine || '📈 Noch keine Analytics — Views/Likes unten eintragen, dann werden Zeiten & Plattformen empfohlen.',
+    expLine,
     (state.cfg.providers && state.cfg.providers.image && state.cfg.providers.image.endpoint) ? '🖼 Bild-KI: aktiv (echte Fotos)' : '🖼 Bild-KI: Placeholder — unter ⚙️ Provider binden für echte Fotos',
     (state.cfg.providers && state.cfg.providers.video && state.cfg.providers.video.endpoint) ? '🎬 Video-KI: aktiv (echte Bewegungs-Clips)' : '🎬 Video-KI: Foto-Clips mit Ken-Burns — unter ⚙️ Provider binden',
-  ].map((l) => '<div>' + l + '</div>').join('');
+  ].filter(Boolean).map((l) => '<div>' + l + '</div>').join('');
 }
 function renderMusic() {
   const m = (state.project && state.project.music) || {};
   if ($('#musicInfo')) $('#musicInfo').textContent = m.file ? '🎵 Aktiv: ' + m.file + ' · Lautstärke ' + Math.round((m.volume != null ? m.volume : 0.25) * 100) + '%' + (m.duck !== false ? ' · Ducking an' : '') : 'Keine Musik gesetzt — läuft beim Rendern unter die Stimme.';
   if ($('#musicVol')) $('#musicVol').value = m.volume != null ? m.volume : 0.25;
   if ($('#musicDuck')) $('#musicDuck').checked = m.duck !== false;
+  const sx = (state.project && state.project.sfx) || {};
+  if ($('#sfxOn')) $('#sfxOn').checked = !!sx.enabled;
+  if ($('#sfxType')) $('#sfxType').value = sx.type || 'whoosh';
+  if ($('#sfxVol')) $('#sfxVol').value = sx.volume != null ? sx.volume : 0.6;
+}
+function profileCheck() {
+  const out = [];
+  const p = (state.cfg.profiles || []).find((x) => x.id === state.project.exportProfile);
+  if (!p) {
+    out.push({ ok: false, msg: 'Kein Plattform-Profil gewählt — Sidebar → Style → Plattform-Profil.' });
+    return out;
+  }
+  const res = (state.project.style && state.project.style.resolution) || '1280x720';
+  out.push({ ok: res === p.w + 'x' + p.h, msg: 'Auflösung ' + res + ' (Profil ' + p.label + ')' });
+  const fps = (state.project.style && state.project.style.fps) || 24;
+  out.push({ ok: fps === p.fps, msg: 'FPS ' + fps + ' (Profil: ' + p.fps + ')' });
+  const total = (state.project.scenes || []).reduce((a, s) => a + (s.duration || 0), 0);
+  out.push({ ok: total <= p.maxDur, msg: 'Dauer ' + Math.round(total) + ' s (Limit ' + p.platform + ': ' + p.maxDur + ' s)' });
+  out.push({ ok: (state.project.scenes || []).length > 0, msg: 'Szenen vorhanden' });
+  return out;
 }
 // 🔁 n8n Flow-Vorlagen (Export-JSON zum Import in n8n)
 const FLOWS = {
@@ -713,6 +757,35 @@ function preGenCheck() {
 function fileUrlFor(pid, rel) {
   return `${API}/files/${pid}/${rel}?token=${encodeURIComponent(state.token)}`;
 }
+let _mediaState = { pid: null, r: null, q: '' };
+function paintMediaBoard() {
+  const { pid, r, q } = _mediaState;
+  if (!r) return;
+  const ql = String(q || '').toLowerCase();
+  const hit = (x) => !ql || JSON.stringify(x).toLowerCase().indexOf(ql) >= 0;
+  const it = r.items || {};
+  const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
+  const when = (t) => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const group = (title, items, render) => {
+    const f = (items || []).filter(hit);
+    return f.length
+      ? `<h3 class="media-h">${title} <small>(${f.length})</small></h3><div class="media-grid">${f.map(render).join('')}</div>`
+      : '';
+  };
+  const img = (x) => `<div class="media-cell"><img src="${fileUrlFor(pid, x.file)}" loading="lazy"><div class="mini">${attr(x.scene || '—')} · ${when(x.at)}</div></div>`;
+  const file = (x, icon) => `<div class="media-cell file"><a class="link" href="${fileUrlFor(pid, x.file)}" target="_blank">${icon} ${attr(x.name.slice(0, 22))}</a><div class="mini">${fmtSize(x.size)} · ${when(x.at)}</div></div>`;
+  const log = (r.log || []).filter(hit);
+  $('#mediaBody').innerHTML =
+    group('📸 Fotos (generiert)', it.pics, img) +
+    group('🧪 Varianten B (Style-Test)', it.picsB, img) +
+    group('🎬 Endprodukte & Untertitel', it.renders, (x) => file(x, x.name.endsWith('.mp4') ? '🎬' : '🔤')) +
+    group('🎵 Audio & Voice-Over', (it.audio || []).concat(it.voice || []), (x) => file(x, '🎵')) +
+    group('🖼 Thumbnail', it.thumbs, (x) => file(x, '🖼')) +
+    group('📎 Referenzen', it.refs, (x) => file(x, '📎')) +
+    '<h3 class="media-h">🕘 Verlauf — jede Generierung</h3>' +
+    (log.map((l) => `<div class="member-row"><span>${attr(l.label || l.type)}</span><span class="mini">${when(l.at)}${l.file ? ' · ' + attr(l.file) : ''}</span></div>`).join('') ||
+      '<div class="mini">Keine Treffer' + (ql ? ' für „' + attr(q) + '"' : ' — noch keine Generierungen protokolliert') + '.</div>');
+}
 async function openMediaBoard(projectId, name) {
   const pid = projectId || state.project.id;
   $('#mediaModal').hidden = false;
@@ -720,24 +793,8 @@ async function openMediaBoard(projectId, name) {
   $('#mediaBody').innerHTML = '<div class="mini">Lade Medien …</div>';
   try {
     const r = await api('/projects/' + pid + '/media');
-    const it = r.items || {};
-    const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
-    const when = (t) => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    const group = (title, items, render) => (items && items.length)
-      ? `<h3 class="media-h">${title} <small>(${items.length})</small></h3><div class="media-grid">${items.map(render).join('')}</div>`
-      : '';
-    const img = (x) => `<div class="media-cell"><img src="${fileUrlFor(pid, x.file)}" loading="lazy"><div class="mini">${attr(x.scene || '—')} · ${when(x.at)}</div></div>`;
-    const file = (x, icon) => `<div class="media-cell file"><a class="link" href="${fileUrlFor(pid, x.file)}" target="_blank">${icon} ${attr(x.name.slice(0, 22))}</a><div class="mini">${fmtSize(x.size)} · ${when(x.at)}</div></div>`;
-    $('#mediaBody').innerHTML =
-      group('📸 Fotos (generiert)', it.pics, img) +
-      group('🧪 Varianten B (Style-Test)', it.picsB, img) +
-      group('🎬 Endprodukte & Untertitel', it.renders, (x) => file(x, x.name.endsWith('.mp4') ? '🎬' : '🔤')) +
-      group('🎵 Audio & Voice-Over', (it.audio || []).concat(it.voice || []), (x) => file(x, '🎵')) +
-      group('🖼 Thumbnail', it.thumbs, (x) => file(x, '🖼')) +
-      group('📎 Referenzen', it.refs, (x) => file(x, '📎')) +
-      '<h3 class="media-h">🕘 Verlauf — jede Generierung</h3>' +
-      ((r.log || []).map((l) => `<div class="member-row"><span>${attr(l.label || l.type)}</span><span class="mini">${when(l.at)}${l.file ? ' · ' + attr(l.file) : ''}</span></div>`).join('') ||
-        '<div class="mini">Noch keine Generierungen protokolliert.</div>');
+    _mediaState = { pid, r, q: ($('#mediaFilter') && $('#mediaFilter').value) || '' };
+    paintMediaBoard();
   } catch (e) {
     $('#mediaBody').innerHTML = '<div class="mini">' + attr(e.message) + '</div>';
   }
@@ -1942,6 +1999,18 @@ function bind() {
   $('#styleCustom').addEventListener('input', (e) => { state.project.style.custom = e.target.value; touch(); });
   $('#resSel').addEventListener('change', (e) => { state.project.style.resolution = e.target.value; touch(); });
   $('#fpsSel').addEventListener('change', (e) => { state.project.style.fps = parseInt(e.target.value, 10); touch(); });
+  $('#lookSel').addEventListener('change', (e) => { state.project.style.look = e.target.value; touch(); });
+  $('#profSel').addEventListener('change', (e) => {
+    state.project.exportProfile = e.target.value;
+    const p = (state.cfg.profiles || []).find((x) => x.id === e.target.value);
+    if (p) {
+      state.project.style = state.project.style || {};
+      state.project.style.resolution = p.w + 'x' + p.h;
+      if (p.fps) state.project.style.fps = p.fps;
+      renderStyle();
+    }
+    touch();
+  });
 
   const camBind = (sel, key) => $(sel).addEventListener('change', (e) => {
     state.project.camera[key] = e.target.value;
@@ -2143,7 +2212,16 @@ function bind() {
   });
   $('#postButtons').addEventListener('click', (e) => {
     const key = e.target.dataset.post;
-    if (key) doPost(key);
+    if (!key) return;
+    try {
+      const warns = profileCheck().filter((w) => !w.ok);
+      if (warns.length) {
+        $('#profBox').innerHTML = warns.map((w) => '<div>⚠️ ' + attr(w.msg) + '</div>').join('');
+        $('#prodStatus').textContent = '⚠️ Profil-Hinweis: ' + warns[0].msg + ' — Details in den Studio-Tools (Profil-Check).';
+        $('#prodStatus').style.color = '#d4af37';
+      }
+    } catch (err) { /* egal */ }
+    doPost(key);
   });
 
   // Startseite · Bind-In
@@ -2492,7 +2570,7 @@ function bind() {
     try {
       await api(`/projects/${state.project.id}/analytics`, {
         method: 'POST',
-        body: { entries: [{ platform: $('#anPlat').value, at: $('#anDate').value || new Date().toISOString().slice(0, 10), views: Number($('#anViews').value) || 0, likes: Number($('#anLikes').value) || 0 }] }
+        body: { entries: [{ platform: $('#anPlat').value, at: $('#anDate').value || new Date().toISOString().slice(0, 10), views: Number($('#anViews').value) || 0, likes: Number($('#anLikes').value) || 0, ab: ($('#anAb') && $('#anAb').value) || '' }] }
       });
       renderInsights();
       $('#anViews').value = ''; $('#anLikes').value = '';
@@ -2575,10 +2653,216 @@ function bind() {
     touch(true);
     renderScenes();
   });
+  // ---- Studio-Tools 3.0: Schnitt · Stems · Global · SEO · A/B · Trends · Queue · Assets · Sheet · Tokens · Credits ----
+  $('#sfxOn').addEventListener('change', () => { state.project.sfx = Object.assign({}, state.project.sfx, { enabled: $('#sfxOn').checked }); touch(true); renderMusic(); });
+  $('#sfxType').addEventListener('change', () => { state.project.sfx = Object.assign({}, state.project.sfx, { type: $('#sfxType').value }); touch(true); });
+  $('#sfxVol').addEventListener('input', () => { state.project.sfx = Object.assign({}, state.project.sfx, { volume: Number($('#sfxVol').value) }); touch(true); });
+  $('#btnStems').addEventListener('click', async () => {
+    $('#stemLinks').style.color = '';
+    $('#stemLinks').textContent = 'erzeuge Spuren …';
+    try {
+      const r = await api(`/projects/${state.project.id}/stem-export`, { method: 'POST' });
+      $('#stemLinks').innerHTML = (r.files || []).map((f) => '<a class="link" href="' + fileUrl(f) + '" target="_blank">' + attr(f.split('/').pop()) + '</a>').join(' · ');
+    } catch (e) {
+      $('#stemLinks').style.color = 'var(--err)';
+      $('#stemLinks').textContent = e.message;
+    }
+  });
+  async function renderAssets() {
+    try {
+      const r = await api('/assets');
+      $('#assetList').innerHTML = (r.assets || []).length
+        ? r.assets.map((a) => `<div class="member-row"><span>${a.kind === 'music' ? '🎵' : a.kind === 'sfx' ? '🎚' : '🖼'} ${attr(a.name)}</span><button class="ghost mini" data-useasset="${a.id}">→ ins Projekt</button></div>`).join('')
+        : '<span class="mini">Noch keine Assets — Musik/Logos hier hochladen und in jedem Projekt wiederverwenden.</span>';
+    } catch (e) { $('#assetList').textContent = e.message; }
+  }
+  $('#btnAssetUpload').addEventListener('click', () => $('#assetFileInput').click());
+  $('#assetFileInput').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    try {
+      const headers = { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(f.name) };
+      if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+      await fetch(API + '/assets/upload?kind=' + $('#assetKind').value, { method: 'POST', headers, body: f });
+      renderAssets();
+    } catch (err) { $('#assetList').textContent = err.message; }
+    e.target.value = '';
+  });
+  $('#assetList').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-useasset]');
+    if (!b) return;
+    try {
+      const r = await api(`/projects/${state.project.id}/use-asset`, { method: 'POST', body: { assetId: b.dataset.useasset } });
+      state.project = r.project;
+      renderMusic();
+      renderUploads();
+      b.textContent = '✓ übernommen';
+    } catch (err) { alert(err.message); }
+  });
+  renderAssets();
+  let lastSuggestions = [];
+  $('#btnEditSuggest').addEventListener('click', async () => {
+    $('#editBox').style.color = '';
+    $('#editBox').textContent = 'analysiere …';
+    try {
+      const r = await api(`/projects/${state.project.id}/edit-suggest`, { method: 'POST' });
+      lastSuggestions = r.suggestions || [];
+      $('#editBox').innerHTML = (lastSuggestions.length
+        ? lastSuggestions.map((s) => '<div>[' + attr(s.kind) + (s.nr ? ' · Szene ' + s.nr : '') + '] ' + attr(s.text) + '</div>').join('')
+        : '<div>✅ Alles gut — keine Auffälligkeiten gefunden.</div>') + '<div class="mini">' + (r.source === 'llm' ? '(KI-Analyse)' : '(regelbasierte Analyse)') + '</div>';
+    } catch (e) {
+      $('#editBox').style.color = 'var(--err)';
+      $('#editBox').textContent = e.message;
+    }
+  });
+  $('#btnEditApply').addEventListener('click', () => {
+    let n = 0;
+    lastSuggestions.forEach((s) => {
+      if (!s.scene || !s.newDuration) return;
+      const sc = (state.project.scenes || []).find((x) => x.id === s.scene);
+      if (sc && sc.duration !== s.newDuration) { sc.duration = s.newDuration; n++; }
+    });
+    touch(true);
+    renderScenes();
+    $('#editBox').insertAdjacentHTML('afterbegin', '<div style="color:var(--ok)">✓ ' + n + ' Dauer-Anpassung(en) übernommen.</div>');
+  });
+  $('#btnProfCheck').addEventListener('click', () => {
+    const warns = profileCheck();
+    $('#profBox').innerHTML = warns.map((w) => '<div>' + (w.ok ? '✅' : '⚠️') + ' ' + attr(w.msg) + '</div>').join('');
+  });
+  $('#btnGlobalPack').addEventListener('click', async () => {
+    const langs = Array.from(document.querySelectorAll('.globLang:checked')).map((x) => x.value);
+    if (!langs.length) { $('#globalBox').textContent = 'Sprache(n) auswählen.'; return; }
+    $('#globalBox').style.color = '';
+    $('#globalBox').textContent = '🌍 Erzeuge Paket für ' + langs.join(', ') + ' … (je nach Sprachanzahl etwas Geduld)';
+    try {
+      const r = await api(`/projects/${state.project.id}/global-pack`, { method: 'POST', body: { langs } });
+      $('#globalBox').style.color = 'var(--ok)';
+      $('#globalBox').innerHTML = (r.results || []).map((x) =>
+        '<div>' + (x.error ? '⚠️ ' + attr(x.lang) + ': ' + attr(x.error) : '✅ ' + attr(x.lang) + [x.srt ? ' · SRT' : '', x.voice ? ' · Voice' : '', x.meta ? ' · Meta' : ''].join('')) + '</div>').join('');
+    } catch (e) {
+      $('#globalBox').style.color = 'var(--err)';
+      $('#globalBox').textContent = e.message;
+    }
+  });
+  let lastSeo = null;
+  $('#btnSeo').addEventListener('click', async () => {
+    try {
+      const r = await api(`/projects/${state.project.id}/seo-pack`, { method: 'POST', body: { platform: $('#seoPlat').value } });
+      lastSeo = r.seo;
+      $('#seoBox').innerHTML = '<div><b>' + attr(r.seo.title) + '</b></div><div>' + attr(String(r.seo.description).slice(0, 200)) + '…</div><div class="mini">' + attr((r.seo.tags || []).join(' ')) + '</div>';
+    } catch (e) {
+      $('#seoBox').style.color = 'var(--err)';
+      $('#seoBox').textContent = e.message;
+    }
+  });
+  $('#btnSeoCopy').addEventListener('click', () => {
+    if (!lastSeo) return;
+    if (navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(lastSeo, null, 2));
+    $('#btnSeoCopy').textContent = 'kopiert ✓';
+  });
+  $('#btnAb').addEventListener('click', async () => {
+    try {
+      await api(`/projects/${state.project.id}/ab-experiment`, {
+        method: 'POST',
+        body: { platform: $('#abPlat').value, at: $('#abAt').value, noteA: $('#abA').value, noteB: $('#abB').value },
+      });
+      $('#abBox').style.color = 'var(--ok)';
+      $('#abBox').textContent = '🧪 Experiment geplant — 2 Termine im Post-Planer. Views in die Analytics eintragen, dann küren die Insights den Sieger.';
+      renderPlanList();
+    } catch (e) {
+      $('#abBox').style.color = 'var(--err)';
+      $('#abBox').textContent = e.message;
+    }
+  });
+  $('#btnTrend').addEventListener('click', async () => {
+    try {
+      const r = await api(`/projects/${state.project.id}/trend-hooks`, { method: 'POST', body: { trend: $('#trendInput').value } });
+      $('#trendBox')._hooks = r.hooks || [];
+      $('#trendBox').innerHTML = (r.hooks || []).map((h, i) => '<div><button class="ghost mini" data-hook="' + i + '">→ Szene 1</button> ' + attr(h) + '</div>').join('') +
+        (r.angles || []).map((a) => '<div class="mini">Winkel: ' + attr(a) + '</div>').join('');
+    } catch (e) {
+      $('#trendBox').style.color = 'var(--err)';
+      $('#trendBox').textContent = e.message;
+    }
+  });
+  $('#trendBox').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hook]');
+    if (!b) return;
+    const hook = ($('#trendBox')._hooks || [])[parseInt(b.dataset.hook, 10)];
+    const sc = (state.project.scenes || [])[0];
+    if (!hook || !sc) return;
+    sc.what = hook;
+    sc.lipsync = Object.assign({}, sc.lipsync, { text: hook });
+    touch(true);
+    renderScenes();
+    b.textContent = '✓';
+  });
+  async function renderQueueBox() {
+    try {
+      const r = await api('/render-queue');
+      const items = (r.items || []).slice(-8).reverse();
+      $('#queueBox').innerHTML = items.length
+        ? items.map((q) => '<div class="member-row"><span>' + (q.status === 'done' ? '✅' : q.status === 'running' ? '⏳' : q.status === 'error' ? '❌' : '🕓') + ' ' + attr(q.name || q.projectId) + '</span><span class="mini">' + attr(q.status) + (q.status === 'running' ? ' ' + Math.round((q.progress || 0) * 100) + '%' : q.error ? ' · ' + attr(q.error) : q.file ? ' · ' + attr(q.file) : '') + '</span></div>').join('')
+        : '<span class="mini">Queue leer — Projekte einreihen, dann rendert AURA nacheinander durch.</span>';
+    } catch (e) { $('#queueBox').textContent = e.message; }
+  }
+  $('#btnQueueAdd').addEventListener('click', async () => {
+    try {
+      await api('/render-queue', { method: 'POST', body: { projectIds: [state.project.id], burn: $('#queueBurn').checked, branding: $('#queueBrand').checked } });
+      renderQueueBox();
+    } catch (e) {
+      $('#queueBox').style.color = 'var(--err)';
+      $('#queueBox').textContent = e.message;
+    }
+  });
+  $('#btnQueueRefresh').addEventListener('click', renderQueueBox);
+  setInterval(renderQueueBox, 8000);
+  renderQueueBox();
+  $('#btnCredits').addEventListener('click', async () => {
+    try {
+      const r = await api(`/projects/${state.project.id}/credits-report`, { method: 'POST' });
+      $('#creditsInfo').innerHTML = '✓ <a class="link" href="' + fileUrl(r.file) + '" target="_blank">' + attr(r.file) + '</a> (' + r.count + ' Einträge)';
+    } catch (e) {
+      $('#creditsInfo').style.color = 'var(--err)';
+      $('#creditsInfo').textContent = e.message;
+    }
+  });
+  $('#btnSheet').addEventListener('click', async () => {
+    $('#sheetLink').hidden = true;
+    try {
+      const r = await api(`/projects/${state.project.id}/contact-sheet`, { method: 'POST' });
+      $('#sheetLink').href = fileUrl(r.file);
+      $('#sheetLink').hidden = false;
+    } catch (e) { alert(e.message); }
+  });
+  async function renderApiTokens() {
+    try {
+      const r = await api('/api-tokens');
+      $('#apiTokList').innerHTML = (r.tokens || []).length
+        ? r.tokens.map((t) => `<div class="member-row"><span>${attr(t.name)} <span class="mini">${t.revoked ? '(widerrufen)' : t.lastUsed ? 'zuletzt ' + new Date(t.lastUsed).toLocaleDateString('de-DE') : 'nie genutzt'}</span></span>${t.revoked ? '' : `<button class="ghost mini" data-revtok="${t.id}">widerrufen</button>`}</div>`).join('')
+        : '<span class="mini">Noch keine Tokens.</span>';
+    } catch (e) { $('#apiTokList').textContent = e.message; }
+  }
+  $('#btnApiTok').addEventListener('click', async () => {
+    try {
+      const r = await api('/api-tokens', { method: 'POST', body: { name: $('#apiTokName').value } });
+      alert('Token (jetzt kopieren — er wird nicht erneut angezeigt):\n\n' + r.token);
+      renderApiTokens();
+    } catch (e) { alert(e.message); }
+  });
+  $('#apiTokList').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-revtok]');
+    if (!b) return;
+    await api('/api-tokens/revoke', { method: 'POST', body: { id: b.dataset.revtok } });
+    renderApiTokens();
+  });
+  renderApiTokens();
   renderMusic();
   renderInsights();
   // Media Board
   $('#btnMediaBoard').addEventListener('click', () => openMediaBoard());
+  $('#mediaFilter').addEventListener('input', () => { _mediaState.q = $('#mediaFilter').value; paintMediaBoard(); });
   $('#btnCloseMedia').addEventListener('click', () => { $('#mediaModal').hidden = true; });
   // Versionen
   $('#btnVersions').addEventListener('click', async () => {

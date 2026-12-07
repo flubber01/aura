@@ -1126,6 +1126,10 @@
     "stock": {
       "provider": "pixabay",
       "token": "TESTKEY"
+    },
+    "notify": {
+      "endpoint": "",
+      "token": ""
     }
   },
   "providers": {
@@ -1179,5 +1183,101 @@
     "color2": "#101010",
     "logo": "CREEDSTREETSTUDIO47",
     "slogan": "Content Creation Factory"
-  }
+  },
+  "looks": [
+    {
+      "id": "",
+      "label": "Global (Style-Vorgabe)"
+    },
+    {
+      "id": "warm",
+      "label": "Warm (Golden Hour)"
+    },
+    {
+      "id": "kalt",
+      "label": "Kalt (Nordic)"
+    },
+    {
+      "id": "tealor",
+      "label": "Teal & Orange (Cinema)"
+    },
+    {
+      "id": "bleach",
+      "label": "Bleach Bypass (roh)"
+    },
+    {
+      "id": "vintage",
+      "label": "Vintage (Film)"
+    },
+    {
+      "id": "noir",
+      "label": "Noir (S/W-Kontrast)"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "yt4k",
+      "label": "YouTube 4K (3840×2160)",
+      "platform": "youtube",
+      "w": 3840,
+      "h": 2160,
+      "fps": 30,
+      "crf": 18,
+      "maxDur": 43200
+    },
+    {
+      "id": "yt1080",
+      "label": "YouTube HD (1920×1080)",
+      "platform": "youtube",
+      "w": 1920,
+      "h": 1080,
+      "fps": 30,
+      "crf": 20,
+      "maxDur": 43200
+    },
+    {
+      "id": "tiktok",
+      "label": "TikTok 9:16 (1080×1920)",
+      "platform": "tiktok",
+      "w": 1080,
+      "h": 1920,
+      "fps": 30,
+      "crf": 20,
+      "maxDur": 600
+    },
+    {
+      "id": "reels",
+      "label": "Instagram Reels 9:16",
+      "platform": "instagram",
+      "w": 1080,
+      "h": 1920,
+      "fps": 30,
+      "crf": 20,
+      "maxDur": 90
+    },
+    {
+      "id": "shorts",
+      "label": "YouTube Shorts 9:16",
+      "platform": "youtube",
+      "w": 1080,
+      "h": 1920,
+      "fps": 30,
+      "crf": 20,
+      "maxDur": 60
+    }
+  ],
+  "sfx_types": [
+    {
+      "id": "whoosh",
+      "label": "Whoosh (Schnitt)"
+    },
+    {
+      "id": "impact",
+      "label": "Impact (Bass)"
+    },
+    {
+      "id": "riser",
+      "label": "Riser (Spannung)"
+    }
+  ]
 }

@@ -276,9 +276,31 @@ ${kind === 'outro' && title ? `<text x="${Math.round(w / 2)}" y="${mid + Math.ro
 </svg>`;
 }
 
-// Logo-Wasserzeichen (für Overlay unten rechts)
-function makeLogoSVG(cfg) {
+// Kontaktbogen (Storyboard-Sheet): Szenen-Thumbs als Raster + Beschriftung
+function makeContactSheetSVG(cells, cfg, project) {
+  const cols = 4;
+  const cw = 480, ch = 300, pad = 24, head = 110;
+  const rows = Math.ceil(cells.length / cols);
+  const w = cols * cw + pad * (cols + 1);
+  const h = head + rows * (ch + 44 + pad) + pad;
   const bk = (cfg && cfg.brand_kit) || {};
+  const gold = bk.color || '#d4af37';
+  let out = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+<rect width="${w}" height="${h}" fill="${bk.color2 || '#0b0b0b'}"/>
+<text x="${pad}" y="52" fill="#ffffff" font-family="Arial, sans-serif" font-size="34" font-weight="bold">${esc(String(project.name || 'Storyboard').slice(0, 60))}</text>
+<text x="${pad}" y="88" fill="${gold}" font-family="Arial, sans-serif" font-size="18">${esc(String((cfg && cfg.branding) || 'AURA 2.0') + ' · Kontaktbogen · ' + cells.length + ' Szenen')}</text>`;
+  cells.forEach((c, i) => {
+    const x = pad + (i % cols) * (cw + pad);
+    const y = head + pad + Math.floor(i / cols) * (ch + 44 + pad);
+    out += `<rect x="${x - 2}" y="${y - 2}" width="${cw + 4}" height="${ch + 4}" rx="8" fill="none" stroke="${gold}" stroke-opacity="0.35" stroke-width="2"/>`;
+    if (c.img) out += `<image x="${x}" y="${y}" width="${cw}" height="${ch}" preserveAspectRatio="xMidYMid slice" href="${c.img}"/>`;
+    out += `<text x="${x}" y="${y + ch + 26}" fill="#ffffff" font-family="Arial, sans-serif" font-size="17">${i + 1}. ${esc(String(c.label || '').slice(0, 38))} <tspan fill="${gold}">· ${c.duration || 0}s</tspan></text>`;
+  });
+  return out + '</svg>';
+}
+
+// Logo-Wasserzeichen (für Overlay unten rechts)
+function makeLogoSVG(cfg) {  const bk = (cfg && cfg.brand_kit) || {};
   const logo = String(bk.logo || 'AURA 2.0').slice(0, 30);
   const c = bk.color || '#d4af37';
   const w = 720, h = 160;
@@ -597,4 +619,4 @@ ${cast ? `<text x="${Math.round(w * 0.06)}" y="${Math.round(h * 0.88)}" fill="#f
 </svg>`;
 }
 
-module.exports = { generatePics, buildVideo, photoCount, styleOf, makePicSVG, makeThumbSVG, makeBrandCardSVG, makeLogoSVG, tryGenImage, tryGenVideo, captionParts };
+module.exports = { generatePics, buildVideo, photoCount, styleOf, makePicSVG, makeThumbSVG, makeBrandCardSVG, makeLogoSVG, makeContactSheetSVG, tryGenImage, tryGenVideo, captionParts };

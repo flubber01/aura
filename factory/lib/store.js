@@ -50,7 +50,70 @@ class Store {
   }
 
   auth(token) {
-    return this._sessions[token] || null;
+    return this._sessions[token] || this._apiTokenAuth(token) || null;
+  }
+
+  // ---- API-Tokens (für eigene Tools/Scripts — gehasht gespeichert) ----
+  _apiTokenAuth(token) {
+    const t = String(token || '');
+    if (!t.startsWith('ak_')) return null;
+    const h = crypto.createHash('sha256').update(t).digest('hex');
+    for (const [user, rec] of Object.entries(this._users)) {
+      const list = rec.apiTokens || [];
+      const hit = list.find((x) => x.hash === h && !x.revoked);
+      if (hit) {
+        hit.lastUsed = Date.now();
+        this._write(this.usersFile, this._users);
+        return { user, created: hit.created, apiToken: true };
+      }
+    }
+    return null;
+  }
+  listApiTokens(user) {
+    return ((this._users[user] || {}).apiTokens || []).map((x) => ({ id: x.id, name: x.name, created: x.created, lastUsed: x.lastUsed, revoked: !!x.revoked }));
+  }
+  addApiToken(user, name) {
+    const secret = 'ak_' + crypto.randomBytes(24).toString('hex');
+    const rec = {
+      id: 't' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'),
+      name: String(name || 'Token').slice(0, 60),
+      hash: crypto.createHash('sha256').update(secret).digest('hex'),
+      created: Date.now(), lastUsed: 0, revoked: false,
+    };
+    const u = this._users[user] = this._users[user] || {};
+    u.apiTokens = u.apiTokens || [];
+    u.apiTokens.push(rec);
+    this._write(this.usersFile, this._users);
+    return { id: rec.id, name: rec.name, created: rec.created, token: secret };
+  }
+  revokeApiToken(user, id) {
+    const list = ((this._users[user] || {}).apiTokens) || [];
+    const t = list.find((x) => x.id === id);
+    if (t) { t.revoked = true; this._write(this.usersFile, this._users); }
+    return !!t;
+  }
+
+  // ---- Globale Asset-Bibliothek (Musik/SFX/Logos — projektübergreifend) ----
+  assetFile(user) { return path.join(this.userDir(user), 'assets.json'); }
+  listAssets(user) { return this._read(this.assetFile(user), []); }
+  createAsset(user, a) {
+    const asset = {
+      id: 'as' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'),
+      name: String(a.name || 'Asset').slice(0, 100),
+      kind: a.kind || 'music',
+      file: String(a.file || ''),
+      size: a.size || 0,
+      created: Date.now(),
+    };
+    const list = this.listAssets(user);
+    list.unshift(asset);
+    this._write(this.assetFile(user), list.slice(0, 200));
+    return asset;
+  }
+  assetsDir(user) {
+    const d = path.join(this.userDir(user), 'assets');
+    fs.mkdirSync(d, { recursive: true });
+    return d;
   }
 
   getAccount(user) {

@@ -107,6 +107,12 @@
           </select>
         </label>
       </div>
+      <label>🎬 Film-Look<span class="help" data-tip="Color-Grading für alle Szenen (in der Szenen-Karte einzeln überschreibbar): Warm, Teal &amp; Orange, Vintage, Bleach Bypass …">?</span>
+        <select id="lookSel"></select>
+      </label>
+      <label>📐 Plattform-Profil<span class="help" data-tip="Ziel-Plattform bestimmt Auflösung, FPS und Encoder-Qualität (z. B. YouTube 4K, TikTok 9:16). In den Studio-Tools gibt es den Profil-Check.">?</span>
+        <select id="profSel"><option value="">— keins —</option></select>
+      </label>
     </div>
 
     <div class="panel">
@@ -333,6 +339,20 @@
       </div>
       <div id="musicInfo" class="mini"></div>
       <input type="file" id="musicFileInput" accept="audio/*" hidden>
+      <div class="row" style="margin-top:6px">
+        <label class="mini"><input type="checkbox" id="sfxOn"> 🎚 SFX an Übergängen</label>
+        <select id="sfxType" style="width:150px"></select>
+        <label class="mini">SFX-Lautstärke <input type="range" id="sfxVol" min="0" max="1" step="0.05" value="0.6"></label>
+        <button id="btnStems" class="ghost">🎛 Stem-Export (WAV)<span class="help" data-tip="Voice, Musik und SFX als einzelne WAV-Spuren exportieren — für die Nachbearbeitung in Audition/Logic/Logic/etc.">?</span></button>
+        <span id="stemLinks"></span>
+      </div>
+      <div class="mini" style="margin:8px 0 4px"><b>📚 Meine Asset-Bibliothek</b> — Musik/SFX/Logos projektübergreifend wiederverwenden</div>
+      <div class="row">
+        <button id="btnAssetUpload" class="ghost">＋ Asset hochladen<span class="help" data-tip="Landet in deiner account-gebundenen Bibliothek und ist in JEDEM Projekt per Klick übernehmbar.">?</span></button>
+        <select id="assetKind"><option value="music">Musik</option><option value="sfx">SFX</option><option value="logo">Logo/Bild</option></select>
+        <input type="file" id="assetFileInput" hidden>
+      </div>
+      <div id="assetList" class="mini"></div>
       <div class="mini" style="margin:8px 0 4px"><b>A/B-Style-Test</b> — gleiche Szenen im zweiten Style vergleichen</div>
       <div class="row">
         <select id="styleBSel" style="width:180px"></select>
@@ -507,9 +527,86 @@
             <input type="date" id="anDate" style="width:150px">
             <input type="number" id="anViews" placeholder="Views" style="width:90px">
             <input type="number" id="anLikes" placeholder="Likes" style="width:80px">
-            <button id="btnAnalytics" class="ghost">📈 speichern<span class="help" data-tip="Views/Likes deiner Posts hier eintragen (manuell, regelkonform) — die Insights lernen daraus und empfehlen bessere Zeiten.">?</span></button>
+            <select id="anAb" title="A/B-Variante (für Experimente)"><option value="">—</option><option>A</option><option>B</option></select>
+            <button id="btnAnalytics" class="ghost">📈 speichern<span class="help" data-tip="Views/Likes deiner Posts hier eintragen (manuell, regelkonform) — die Insights lernen daraus, küren A/B-Sieger und empfehlen bessere Zeiten.">?</span></button>
           </div>
         </div>
+        <details class="tool-sub">
+          <summary>🎬 Produktionstiefe</summary>
+          <div class="tool-row">
+            <b>✂️ KI-Schnitt-Assistent</b> — Transkript &amp; Pacing-Analyse mit konkreten Vorschlägen
+            <div class="row"><button id="btnEditSuggest" class="ghost">Analyse starten<span class="help" data-tip="Prüft Hook-Länge, Sprechtempo, leere Szenen, B-Roll-Bedarf — mit „Vorschläge übernehmen" werden Dauern direkt angepasst. Mit LLM-Endpoint wird die Analyse noch feiner.">?</span></button><button id="btnEditApply" class="ghost">Vorschläge übernehmen</button></div>
+            <div id="editBox" class="mini"></div>
+          </div>
+          <div class="tool-row">
+            <b>📐 Profil-Check</b> — Format vor dem Posten prüfen (Auflösung, Dauer, FPS)
+            <div class="row"><button id="btnProfCheck" class="ghost">Profil prüfen<span class="help" data-tip="Vergleicht das Projekt mit dem gewählten Plattform-Profil (Sidebar → Style) und zeigt, was noch nicht passt.">?</span></button></div>
+            <div id="profBox" class="mini"></div>
+          </div>
+        </details>
+
+        <details class="tool-sub">
+          <summary>🌍 Reichweite</summary>
+          <div class="tool-row">
+            <b>🌍 Global-Paket</b> — alle Sprachen auf einmal (SRT + Dub + Meta)
+            <div class="row">
+              <label class="mini"><input type="checkbox" class="globLang" value="en" checked> en</label>
+              <label class="mini"><input type="checkbox" class="globLang" value="fr"> fr</label>
+              <label class="mini"><input type="checkbox" class="globLang" value="es"> es</label>
+              <label class="mini"><input type="checkbox" class="globLang" value="tr"> tr</label>
+              <label class="mini"><input type="checkbox" class="globLang" value="ar"> ar</label>
+              <label class="mini"><input type="checkbox" class="globLang" value="it"> it</label>
+              <button id="btnGlobalPack" class="ghost">Paket erzeugen<span class="help" data-tip="Benötigt Übersetzungs-KI und/oder Voice-Endpoint (⚙️) — pro Sprache entstehen Untertitel, Sprachfassung und Post-Meta.">?</span></button>
+            </div>
+            <div id="globalBox" class="mini"></div>
+          </div>
+          <div class="tool-row">
+            <b>🏷 SEO-Paket</b> — Titel, Description mit Kapiteln, Tags, Pinned Comment
+            <div class="row">
+              <select id="seoPlat"><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option></select>
+              <button id="btnSeo" class="ghost">SEO-Paket erstellen</button>
+              <button id="btnSeoCopy" class="ghost">📋 kopieren</button>
+            </div>
+            <div id="seoBox" class="mini"></div>
+          </div>
+          <div class="tool-row">
+            <b>🧪 A/B-Posting-Experiment</b> — zwei Varianten planen, der Analytics-Sieger wird gekürt
+            <div class="row">
+              <select id="abPlat"><option>instagram</option><option>tiktok</option><option>youtube</option><option>x</option></select>
+              <input type="datetime-local" id="abAt" style="width:190px">
+              <input id="abA" placeholder="Notiz Variante A" style="flex:1">
+              <input id="abB" placeholder="Notiz Variante B" style="flex:1">
+              <button id="btnAb" class="ghost">Experiment planen<span class="help" data-tip="Legt zwei Termine (A/B) im Post-Planer an. Trag die Views später in die Analytics ein — die Insights küren automatisch den Sieger.">?</span></button>
+            </div>
+            <div id="abBox" class="mini"></div>
+          </div>
+          <div class="tool-row">
+            <b>📈 Trend-Hooks</b> — Trend-Thema einfügen, Hooks landen auf Wunsch in Szene 1
+            <div class="row">
+              <input id="trendInput" placeholder="Trend-Thema, z. B. „AI Agents, 30-Tage-Challenge …" style="flex:1">
+              <button id="btnTrend" class="ghost">Hooks erzeugen</button>
+            </div>
+            <div id="trendBox" class="mini"></div>
+          </div>
+        </details>
+
+        <details class="tool-sub">
+          <summary>⚙️ Workflow</summary>
+          <div class="tool-row">
+            <b>🗂 Render-Queue</b> — Projekte nacheinander rendern, Fertig-Meldung per Webhook (⚙️ → Bindings → notify)
+            <div class="row">
+              <button id="btnQueueAdd" class="ghost">Aktuelles Projekt einreihen<span class="help" data-tip="Rendert in der Warteschlange (1 nach dem anderen). Mit gebundenem Fertig-Webhook bekommst du eine Nachricht, sobald die MP4 fertig ist.">?</span></button>
+              <label class="mini"><input type="checkbox" id="queueBurn"> mit Untertiteln</label>
+              <label class="mini"><input type="checkbox" id="queueBrand"> als Brand-Video</label>
+              <button id="btnQueueRefresh" class="ghost">↻ Status</button>
+            </div>
+            <div id="queueBox" class="mini"></div>
+          </div>
+          <div class="tool-row">
+            <b>📄 Credits / Rechte-Report</b> — welche Medien woher, sauber dokumentiert
+            <div class="row"><button id="btnCredits" class="ghost">Report erzeugen<span class="help" data-tip="Listet alle verwendeten Dateien mit Quelle (Stock, Cloud, Upload) und Lizenz-Hinweisen als Markdown — wichtig für die Rechteklarheit.">?</span></button><span id="creditsInfo" class="mini"></span></div>
+          </div>
+        </details>
       </details>
 
   </main>
@@ -557,6 +654,21 @@
     </div>
 
     <div class="panel">
+      <h3>🔔 Workflow-Bindings<span class="help" data-tip="Fertig-Webhook für die Render-Queue (z. B. n8n, Discord-Webhook, eigener Endpoint).">?</span></h3>
+      <label>Fertig-Webhook (Render fertig) <input id="epNotify" placeholder="https://…"></label>
+      <label>Webhook-Token <input id="epNotifyToken" type="password" placeholder="optional"></label>
+    </div>
+
+    <div class="panel">
+      <h3>🔑 API-Tokens<span class="help" data-tip="Persönliche Zugangsschlüssel für eigene Tools/Skripte — als „Authorization: Bearer ak_…“ an die REST-API senden. Nur der Hash wird gespeichert.">?</span></h3>
+      <div class="field-row">
+        <input id="apiTokName" placeholder="Name, z. B. n8n, Skript XY">
+        <button id="btnApiTok" class="ghost">Token erzeugen</button>
+      </div>
+      <div id="apiTokList" class="mini"></div>
+    </div>
+
+    <div class="panel">
       <h3>📤 Posting &amp; Teilen</h3>
       <div id="postingEndpoints"></div>
       <div class="mini">Ohne Endpoint öffnet der Button die Plattform-Seite; mit Endpoint (z. B. n8n-Webhook) wird direkt gepostet.</div>
@@ -596,6 +708,11 @@
     <div class="modal-head">
       <h2>🗂 Media Board — <span id="mediaProjName"></span></h2>
       <button id="btnCloseMedia" class="ghost">✕</button>
+    </div>
+    <div class="row" style="margin:0 16px 10px">
+      <input id="mediaFilter" placeholder="🔍 Medien & Verlauf filtern …" style="flex:1">
+      <button id="btnSheet" class="ghost">🖨 Kontaktbogen<span class="help" data-tip="Storyboard-Sheet aller Szenen als PNG (Marke + Beschriftung) — zum Drucken oder Teilen mit dem Team.">?</span></button>
+      <a id="sheetLink" class="link" target="_blank" hidden>Sheet öffnen</a>
     </div>
     <div id="mediaBody"></div>
   </div>

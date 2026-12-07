@@ -437,3 +437,8 @@ details.tool-box summary small { font-family: var(--body); color: var(--dim); fo
 .stock-item:hover img { border-color: var(--gold, #d4af37); }
 .member-row select { margin-left: auto; background: var(--bg2, #161616); color: inherit; border: 1px solid var(--line, rgba(255,255,255,0.14)); border-radius: 8px; padding: 3px 8px; }
 @media (max-width: 1100px) { .thumb-ab figure { flex-basis: 100%; } .stock-item { width: 120px; } }
+
+/* ===== Studio-Tools 3.0: Sub-Gruppen ===== */
+details.tool-sub { margin: 10px 0 4px; padding: 8px 12px; border: 1px solid var(--line, rgba(255,255,255,0.12)); border-radius: 12px; background: rgba(255,255,255,0.03); }
+details.tool-sub > summary { cursor: pointer; font-weight: 600; color: var(--gold, #d4af37); }
+details.tool-sub[open] > summary { margin-bottom: 8px; }

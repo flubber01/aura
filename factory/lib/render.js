@@ -7,7 +7,44 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
+
+// Film-Looks pro Szene (Color-Grading) — ffmpeg-Filter
+const LOOKS_FF = {
+  warm: 'colorbalance=rs=0.12:bs=-0.12',
+  kalt: 'colorbalance=rs=-0.12:bs=0.12',
+  tealor: 'colorbalance=rs=0.15:rm=0.08:bm=-0.08:bs=0.12',
+  bleach: 'eq=saturation=0.25:contrast=1.25',
+  vintage: 'curves=preset=vintage',
+  noir: 'hue=s=0,eq=contrast=1.25:brightness=-0.03',
+};
+
+// SFX-Spur: Whoosh/Impact/Riser an den Übergangszeitpunkten → fertige WAV (ffmpeg-Synth, zero-dep)
+function ensureSfxTrackSync(bin, exportDir, type, offsetsSec, total) {
+  if (!offsetsSec || !offsetsSec.length) return null;
+  const src = path.join(exportDir, 'sfx_src_' + (type || 'whoosh') + '.wav');
+  const out = path.join(exportDir, 'sfx_track.wav');
+  if (!fs.existsSync(src)) {
+    let gen;
+    if (type === 'impact') gen = ['-f', 'lavfi', '-i', 'sine=frequency=110:duration=0.6', '-af', 'afade=t=in:d=0.01,afade=t=out:st=0.12:d=0.45,lowpass=f=300'];
+    else if (type === 'riser') gen = ['-f', 'lavfi', '-i', 'anoisesrc=color=pink:duration=1.2:a=0.6', '-af', 'highpass=f=200,afade=t=in:st=0:d=1.0,afade=t=out:st=1.05:d=0.15'];
+    else gen = ['-f', 'lavfi', '-i', 'anoisesrc=color=pink:duration=0.8:a=0.55', '-af', 'bandpass=f=900:width_type=o:w=2,afade=t=in:d=0.12,afade=t=out:st=0.35:d=0.42'];
+    const p0 = spawnSync(bin, gen.concat(['-ar', '48000', '-ac', '2', '-y', src]), { windowsHide: true });
+    if (p0.status !== 0) return null;
+  }
+  const T = total.toFixed(3);
+  const args = [];
+  const fc = [];
+  const used = offsetsSec.slice(0, 80);
+  used.forEach((t, i) => {
+    args.push('-i', src);
+    const ms = Math.max(0, Math.round(t * 1000));
+    fc.push('[' + i + ':a]adelay=' + ms + '|' + ms + ',apad=whole_dur=' + T + ',aformat=sample_rates=48000:channel_layouts=stereo[p' + i + ']');
+  });
+  fc.push(used.map((_, i) => '[p' + i + ']').join('') + 'amix=inputs=' + used.length + ':duration=first:normalize=0,atrim=0:' + T + '[sfxout]');
+  const p1 = spawnSync(bin, args.concat(['-filter_complex', fc.join(';'), '-map', '[sfxout]', '-ar', '48000', '-ac', '2', '-y', out]), { windowsHide: true });
+  return p1.status === 0 && fs.existsSync(out) ? out : null;
+}
 
 function ffmpegBin(cfg) {
   const b = (cfg.bindings && cfg.bindings.ffmpeg) || {};
@@ -117,6 +154,7 @@ function buildPlan(project, cfg, user, projDir, opts) {
       clipMeta.push({
         vid: vidPath, svg: '', png: '',
         trans: sc.transition || 'nahtlos', fx: sc.effect || '',
+        look: sc.look || (project.style || {}).look || '',
         cap: capOf(sc, 1)[0] || '',
       });
       return;
@@ -133,6 +171,7 @@ function buildPlan(project, cfg, user, projDir, opts) {
         png: path.join(framesDir, 'f' + String(k).padStart(3, '0') + '.png'),
         trans: sc.transition || 'nahtlos',
         fx: sc.effect || '',
+        look: sc.look || (project.style || {}).look || '',
         cap: capParts[i] || '',
       });
     });
@@ -212,12 +251,24 @@ function buildPlan(project, cfg, user, projDir, opts) {
     logoIdx = clipMeta.length + (audioIdx >= 0 ? 1 : 0) + (musicIdx >= 0 ? 1 : 0);
     args.push('-i', logoMeta.png);
   }
+  // SFX-Spur an den Übergängen (Sounddesign)
+  let sfxIdx = -1;
+  const sfxCfg = project.sfx || {};
+  if (sfxCfg.enabled) {
+    const offsets = [];
+    for (let i = 1; i < clipMeta.length; i++) offsets.push(Math.max(0.05, outStart[i]));
+    const sfxFile = ensureSfxTrackSync(ffmpegBin(cfg), exportDir, sfxCfg.type || 'whoosh', offsets, total);
+    if (sfxFile) {
+      sfxIdx = clipMeta.length + (audioIdx >= 0 ? 1 : 0) + (musicIdx >= 0 ? 1 : 0) + (logoIdx >= 0 ? 1 : 0);
+      args.push('-i', sfxFile);
+    }
+  }
 
   // Filtergraph: Scale+Pad+Ken-Burns+Effekt pro Clip (Video-Clips ohne Zoom)
   const fc = [];
   clipMeta.forEach((c, i) => {
     const d = Math.max(1, Math.round(clipDur[i] * fps));
-    const fx = EFFECT_FF[c.fx] ? ',' + EFFECT_FF[c.fx] : '';
+    const fx = (EFFECT_FF[c.fx] ? ',' + EFFECT_FF[c.fx] : '') + (LOOKS_FF[c.look] ? ',' + LOOKS_FF[c.look] : '');
     const base = '[' + i + ':v]scale=' + w + ':' + h + ':force_original_aspect_ratio=decrease,pad=' + w + ':' + h + ':(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p';
     if (c.vid) {
       fc.push(base + ',fps=' + fps + fx + ',trim=0:' + clipDur[i].toFixed(3) + ',setpts=PTS-STARTPTS[v' + i + ']');
@@ -265,37 +316,51 @@ function buildPlan(project, cfg, user, projDir, opts) {
     vOut = '[vlogo]';
   }
 
-  // Audio: Sprache + optionaler Musik-Bed mit Ducking + Loudness-Norm
+  // Audio: Sprache + Musik (Ducking) + SFX — Loudness-Norm auf dem finalen Mix
   let aMap = null;
   const volM = Math.max(0, Math.min(1, Number(musCfg.volume)));
   const vmM = isNaN(volM) ? 0.25 : volM;
+  const volS = Math.max(0, Math.min(1, Number(sfxCfg.volume)));
+  const vsM = isNaN(volS) ? 0.6 : volS;
   const duck = musCfg.duck !== false;
   const afOut = 'afade=t=out:st=' + foSt.toFixed(2) + ':d=' + Math.max(fout, 0.01).toFixed(2);
-  if (musicIdx >= 0 && audioIdx >= 0) {
-    fc.push('[' + musicIdx + ':a]volume=' + vmM.toFixed(2) + ',atrim=0:' + total.toFixed(3) + ',afade=t=in:st=0:d=1,' + afOut + ',aresample=48000[mus]');
-    if (duck) {
-      fc.push('[' + audioIdx + ':a]atrim=0:' + total.toFixed(3) + ',aresample=48000[vo]');
-      fc.push('[vo]asplit=2[vsc][voc]');
-      fc.push('[mus][vsc]sidechaincompress=threshold=0.02:ratio=10:attack=25:release=400[ducked]');
-      fc.push('[voc][ducked]amix=inputs=2:duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]');
+  const mix = [];
+  if (audioIdx >= 0) {
+    fc.push('[' + audioIdx + ':a]atrim=0:' + total.toFixed(3) + ',afade=t=in:st=0:d=1,' + afOut + ',aresample=48000[av]');
+    mix.push('[av]');
+  }
+  if (musicIdx >= 0) {
+    fc.push('[' + musicIdx + ':a]volume=' + vmM.toFixed(2) + ',atrim=0:' + total.toFixed(3) + ',afade=t=in:st=0:d=1,' + afOut + ',aresample=48000[am]');
+    mix.push('[am]');
+  }
+  if (sfxIdx >= 0) {
+    fc.push('[' + sfxIdx + ':a]volume=' + vsM.toFixed(2) + ',atrim=0:' + total.toFixed(3) + ',afade=t=in:st=0:d=0.3,' + afOut + ',aresample=48000[as]');
+    mix.push('[as]');
+  }
+  if (mix.length >= 2) {
+    let chain;
+    if (duck && mix.includes('[av]') && mix.includes('[am]')) {
+      fc.push('[av]asplit=2[vsc][voc]');
+      fc.push('[am][vsc]sidechaincompress=threshold=0.02:ratio=10:attack=25:release=400[ducked]');
+      chain = ['[voc]', '[ducked]'].concat(mix.includes('[as]') ? ['[as]'] : []);
     } else {
-      fc.push('[' + audioIdx + ':a]atrim=0:' + total.toFixed(3) + ',afade=t=in:st=0:d=1,' + afOut + ',aresample=48000[vo]');
-      fc.push('[vo][mus]amix=inputs=2:duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]');
+      chain = mix;
     }
+    fc.push(chain.join('') + 'amix=inputs=' + chain.length + ':duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]');
     aMap = '[aout]';
-  } else if (audioIdx >= 0) {
-    fc.push('[' + audioIdx + ':a]atrim=0:' + total.toFixed(3) + ',afade=t=in:st=0:d=1,' + afOut + ',aresample=48000[aout]');
-    aMap = '[aout]';
-  } else if (musicIdx >= 0) {
-    fc.push('[' + musicIdx + ':a]volume=' + vmM.toFixed(2) + ',atrim=0:' + total.toFixed(3) + ',afade=t=in:st=0:d=1,' + afOut + ',loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]');
+  } else if (mix.length === 1) {
+    fc.push(mix[0] + 'loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]');
     aMap = '[aout]';
   }
 
   const outFile = path.join(exportDir, (project.id || 'video') + (opts && opts.outSuffix ? '_' + opts.outSuffix : '_video') + '.mp4');
+  const profile = (cfg.profiles || []).find((p) => p.id === project.exportProfile) || null;
   args.push('-filter_complex', fc.join(';'),
     '-map', vOut);
   if (aMap) { args.push('-map', aMap, '-c:a', 'aac', '-b:a', '192k'); }
-  args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', String((cfg.formats && 20) || 20), '-pix_fmt', 'yuv420p', '-r', String(fps), '-t', total.toFixed(3), '-y', outFile);
+  args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(profile ? (profile.crf || 20) : 20), '-pix_fmt', 'yuv420p', '-r', String(fps));
+  if (profile && profile.maxrate) args.push('-maxrate', profile.maxrate, '-bufsize', profile.bufsize || profile.maxrate);
+  args.push('-t', total.toFixed(3), '-y', outFile);
 
   const bin = ffmpegBin(cfg);
   const q = (a) => "'" + String(a).replace(/'/g, "'\\''") + "'";
@@ -303,7 +368,7 @@ function buildPlan(project, cfg, user, projDir, opts) {
   const convLines = clipMeta.filter((c) => !c.vid && c.svg).map((c) => [conv.bin].concat(conv.args(c.svg, c.png, w)).map(q).join(' ')).join('\n');
   const script = '#!/usr/bin/env bash\n# CREEDSTREETSTUDIO47 · echter Export: SVG→PNG + ffmpeg (identisch zum Render-Button)\nset -e\n' +
     convLines + '\n' + [bin].concat(args.map(q)).join(' ') + '\n';
-  return { args, bin, script, total, srtPath, outFile, clipCount: clipMeta.length, burn: !!(burn && srtParts.length), clipMeta, logoMeta, w };
+  return { args, bin, script, total, srtPath, outFile, clipCount: clipMeta.length, burn: !!(burn && srtParts.length), clipMeta, logoMeta, w, sfxOffsets: outStart.slice(1) };
 }
 
 function renderVideo(project, cfg, user, projDir, onUpdate, opts) {
@@ -377,4 +442,4 @@ function burnSubs(project, cfg, projDir) {
   });
 }
 
-module.exports = { probeFFmpeg, buildPlan, renderVideo, burnSubs, ffmpegBin, resolveConverter, convertOne };
+module.exports = { probeFFmpeg, buildPlan, renderVideo, burnSubs, ffmpegBin, resolveConverter, convertOne, ensureSfxTrackSync, LOOKS_FF };
