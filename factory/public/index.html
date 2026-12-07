@@ -204,6 +204,11 @@
         <span class="mini">Vorlagen-Material — Bridge-Endpoint auf der Startseite binden</span>
       </div>
       <div class="row">
+        <button id="btnCloudImport" class="ghost">☁️ Cloud-Import<span class="help" data-tip="Referenzen direkt aus der Cloud: Dropbox-Share-Links, Google Drive, OneDrive oder jede Direkt-URL. Mehrere Links auf einmal einfügen (bis 20). Ohne SDK — die Links werden automatisch in Direkt-Downloads übersetzt.">?</span></button>
+        <input id="cloudUrls" placeholder="Share-Links einfügen (Dropbox / Drive / OneDrive / URL, mehrere mit Leerzeichen)" style="flex:1">
+      </div>
+      <div id="cloudInfo" class="mini"></div>
+      <div class="row">
         <button id="btnShare" class="ghost">👥 Mit Team teilen<span class="help" data-tip="Macht dieses Projekt für dein Team sichtbar (Dashboard → Team — geteilte Projekte).">?</span></button>
         <span id="shareState" class="mini"></span>
         <button id="btnVersions" class="ghost">🕘 Versionen<span class="help" data-tip="Die letzten 5 Stände des Projekts — mit 1 Klick wiederherstellbar (Sicherung erfolgt automatisch).">?</span></button>

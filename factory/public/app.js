@@ -2079,6 +2079,31 @@ function bind() {
     state.project.enhance = e.target.checked;
     touch();
   });
+  // Cloud-Import (Dropbox / Drive / OneDrive / Direkt-Links)
+  $('#btnCloudImport').addEventListener('click', async () => {
+    const raw = ($('#cloudUrls').value || '').trim();
+    const urls = raw.split(/[\s,;]+/).filter((u) => /^https?:\/\//i.test(u));
+    const info = $('#cloudInfo');
+    if (!urls.length) {
+      info.style.color = 'var(--warn)';
+      info.textContent = 'Zuerst Share-Links einfügen — z. B. Dropbox-Link, Google-Drive-Link oder Direkt-URL.';
+      return;
+    }
+    info.style.color = '';
+    info.textContent = 'Importiere ' + urls.length + ' Link(s) …';
+    try {
+      const r = await api(`/projects/${state.project.id}/cloud-import`, { method: 'POST', body: { urls } });
+      state.project = r.project;
+      renderUploads();
+      info.style.color = 'var(--ok)';
+      info.textContent = (r.added || []).length + ' Datei(en) als Referenz importiert ✓' +
+        ((r.errors || []).length ? ' · Probleme: ' + r.errors.join(' | ').slice(0, 200) : '');
+      if ((r.added || []).length) $('#cloudUrls').value = '';
+    } catch (e) {
+      info.style.color = 'var(--err)';
+      info.textContent = e.message;
+    }
+  });
   // Media Board
   $('#btnMediaBoard').addEventListener('click', () => openMediaBoard());
   $('#btnCloseMedia').addEventListener('click', () => { $('#mediaModal').hidden = true; });

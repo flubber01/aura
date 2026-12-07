@@ -556,6 +556,103 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/thumbnail$/, async (req, res
   json(res, 200, { ok: true, thumb: 'thumb.svg', project: proj });
 });
 
+// ---------- Cloud-Import: Referenzen aus Dropbox / Drive / OneDrive / direkten Links ----------
+function resolveCloudUrl(u) {
+  u = String(u || '').trim();
+  if (!u) return '';
+  try {
+    const url = new URL(u);
+    const h = url.hostname.replace(/^www\./, '');
+    if (h === 'dropbox.com' || h === 'dropboxusercontent.com') {
+      // Share-Link → Direktdownload
+      url.searchParams.set('dl', '1');
+      return url.toString();
+    }
+    if (h === '1drv.ms' || h === 'onedrive.live.com' || h.endsWith('sharepoint.com')) {
+      url.searchParams.set('download', '1');
+      return url.toString();
+    }
+    if (h === 'drive.google.com') {
+      const m = u.match(/\/d\/([\w-]+)/) || u.match(/[?&]id=([\w-]+)/);
+      if (m) return 'https://drive.google.com/uc?export=download&id=' + m[1];
+    }
+    return url.toString();
+  } catch (e) {
+    return u;
+  }
+}
+function nameFromUrl(u, cd) {
+  if (cd) {
+    const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+    if (m) { try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } }
+  }
+  try {
+    const p = new URL(u).pathname.split('/').filter(Boolean).pop() || 'cloud_file';
+    return decodeURIComponent(p.split('?')[0]).slice(0, 120);
+  } catch (e) { return 'cloud_file'; }
+}
+route('POST', /^\/api\/factory\/projects\/([\w-]+)\/cloud-import$/, async (req, res, m, url, auth) => {
+  if (!auth) return json(res, 401, { error: 'login nötig' });
+  CFG = loadCfg();
+  const proj = store.loadProject(auth.user, m[1]);
+  if (!proj) return json(res, 404, { error: 'Projekt nicht gefunden' });
+  const b = await readJSON(req);
+  let urls = Array.isArray(b.urls) ? b.urls : [];
+  urls = urls.map(resolveCloudUrl).filter(Boolean).slice(0, 20);
+  if (!urls.length) return json(res, 400, { error: 'Keine Links erkannt — Share-Links von Dropbox/Drive/OneDrive oder Direkt-URLs einfügen.' });
+
+  // Optionale Cloud-Bridge (z. B. eigener Proxy/Scraper) — {files:[{name,url}]}
+  const bridge = (CFG.bindings && CFG.bindings.cloud_import) || {};
+  let files = [];
+  if (bridge.endpoint) {
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (bridge.token) headers['Authorization'] = 'Bearer ' + bridge.token;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 15000);
+      const r = await fetch(bridge.endpoint, { method: 'POST', headers, body: JSON.stringify({ provider: 'cloud', urls }), signal: ctrl.signal });
+      clearTimeout(t);
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && Array.isArray(j.files)) files = j.files;
+    } catch (e) { /* Fallback: Direktdownload */ }
+  }
+  if (!files.length) files = urls.map((u) => ({ name: nameFromUrl(u), url: u }));
+
+  const dir = store.projFileDir(auth.user, proj.id);
+  const sub = 'refs';
+  const subDir = path.join(dir, sub);
+  fs.mkdirSync(subDir, { recursive: true });
+  proj.uploads = proj.uploads || { kulisse: [], refs: [], audio: [] };
+  const max = CFG.refs_max || 20;
+  const added = [];
+  const errors = [];
+  for (const f of files) {
+    if (proj.uploads.refs.length >= max) { errors.push('Maximum ' + max + ' Referenzen erreicht'); break; }
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 20000);
+      const r = await fetch(f.url, { redirect: 'follow', signal: ctrl.signal });
+      clearTimeout(t);
+      if (!r.ok) { errors.push((f.name || f.url) + ': HTTP ' + r.status); continue; }
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > 120 * 1024 * 1024) { errors.push((f.name || f.url) + ': zu groß (max. 120 MB)'); continue; }
+      const name = String(f.name || nameFromUrl(f.url, r.headers.get('content-disposition'))).replace(/[^\w.\- ]/g, '_').slice(0, 120);
+      const fname = Date.now().toString(36) + '_' + name;
+      fs.writeFileSync(path.join(subDir, fname), buf);
+      const entry = { name, file: sub + '/' + fname, kind: media.kindOf(name), size: buf.length, uploaded: Date.now(), cloud: true };
+      proj.uploads.refs.push(entry);
+      added.push(entry);
+    } catch (e) {
+      errors.push((f.name || f.url) + ': ' + String(e.message).slice(0, 60) + ' — Link prüfen oder Cloud-Bridge binden (⚙️ → Bindings → cloud_import)');
+    }
+  }
+  if (added.length) {
+    logMedia(proj, { type: 'cloud-import', label: added.length + ' Cloud-Datei(en) als Referenz importiert', count: added.length });
+    store.saveProject(auth.user, proj);
+  }
+  json(res, 200, { ok: true, added, errors, project: proj });
+});
+
 // ---------- Media Board: alle generierten Inhalte eines Projekts ----------
 route('GET', /^\/api\/factory\/projects\/([\w-]+)\/media$/, async (req, res, m, url, auth) => {
   if (!auth) return json(res, 401, { error: 'login nötig' });
