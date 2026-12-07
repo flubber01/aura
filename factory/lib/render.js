@@ -40,7 +40,7 @@ function probeFFmpeg(cfg) {
     let out = '';
     const p = spawn(bin, ['-version'], { windowsHide: true });
     p.stdout.on('data', (d) => { out += d; });
-    p.on('error', (e) => resolve({ ok: false, mode: null, info: 'FFmpeg nicht erreichbar (' + e.message + ') — Pfad im ⚙️-Bind „ffmpeg" eintragen, z.B. /usr/bin/ffmpeg' }));
+    p.on('error', (e) => resolve({ ok: false, mode: null, info: 'FFmpeg nicht erreichbar (' + e.message + ') — factory/tools/setup-tools.sh ausführen oder Pfad im ⚙️-Bind „ffmpeg" setzen' }));
     p.on('close', (code) => {
       if (code === 0) resolve({ ok: true, mode: 'local', info: 'FFmpeg: ' + String(out).split('\n')[0].trim() });
       else resolve({ ok: false, mode: null, info: 'FFmpeg meldete exit ' + code });
@@ -220,7 +220,7 @@ function renderVideo(project, cfg, user, projDir, onUpdate, opts) {
       });
       p.on('error', (e) => {
         job.status = 'error';
-        job.error = 'FFmpeg nicht erreichbar (' + e.message + ') — Pfad im ⚙️-Bind „ffmpeg" setzen.';
+        job.error = 'FFmpeg nicht erreichbar (' + e.message + ') — factory/tools/setup-tools.sh ausführen oder Pfad im ⚙️-Bind „ffmpeg" setzen.';
         if (onUpdate) onUpdate(Object.assign({}, job));
         resolve(Object.assign({}, job));
       });

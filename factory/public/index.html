@@ -12,15 +12,15 @@
   <div class="logo">CREEDSTREET<b>STUDIO47</b> <span>· Content Creation Factory</span></div>
   <div class="proj-bar" id="projBar" hidden>
     <select id="projSelect"></select>
-    <button id="btnNewProj" class="ghost">+ Neues Projekt</button>
-    <button id="btnProjects" class="ghost">🗂 Projekte</button>
+    <button id="btnNewProj" class="ghost">+ Neues Projekt<span class="help" data-tip="Legt ein neues, leeres Projekt an. Jedes Projekt bleibt account-gebunden gespeichert.">?</span></button>
+    <button id="btnProjects" class="ghost">🗂 Projekte<span class="help" data-tip="Alle Projekte als Vorschau-Kacheln: öffnen, duplizieren, löschen — plus geteilte Team-Projekte.">?</span></button>
     <span id="saveDot" class="dot" title="gespeichert"></span>
   </div>
   <div class="user-bar">
-    <button id="btnHome" class="ghost" hidden>🏠 Start</button>
-    <button id="btnSettings" class="ghost" title="Einstellungen — Provider, Tokens, Posting" hidden>⚙️</button>
+    <button id="btnHome" class="ghost" hidden>🏠 Start<span class="help" data-tip="Zurück zur Startseite: Use Cases, Suiten und GPU-Anbindungen.">?</span></button>
+    <button id="btnSettings" class="ghost" title="Einstellungen — Provider, Tokens, Posting" hidden>⚙️<span class="help" data-tip="Einstellungen: Provider-Endpoints, Tokens/Credentials, Posting, Team und Bedienung.">?</span></button>
     <span id="userChip"></span>
-    <button id="btnLogout" class="ghost" hidden>Logout</button>
+    <button id="btnLogout" class="ghost" hidden>Logout<span class="help" data-tip="Abmelden. Die Projekte bleiben gespeichert und sind beim nächsten Login wieder da.">?</span></button>
   </div>
 </header>
 
@@ -31,8 +31,8 @@
   <h2 class="panel-title" style="margin-top:20px">👥 Team — geteilte Projekte</h2>
   <div class="proj-tiles" id="teamTiles"></div>
   <div class="row" style="margin-top:16px">
-    <button id="btnDashNew" class="primary">+ Neues Projekt</button>
-    <button id="btnDashStudio" class="ghost">◀ Zurück zum Studio</button>
+    <button id="btnDashNew" class="primary">+ Neues Projekt<span class="help" data-tip="Neues Projekt anlegen und direkt im Studio öffnen.">?</span></button>
+    <button id="btnDashStudio" class="ghost">◀ Zurück zum Studio<span class="help" data-tip="Zurück zur zuletzt geöffneten Projektarbeit.">?</span></button>
   </div>
 </section>
 
@@ -46,8 +46,8 @@
     <input id="loginPass" type="password" placeholder="Passwort" autocomplete="current-password">
     <input id="inviteCode" placeholder="Team-Code (optional — für gemeinsames Arbeiten)">
     <div class="row">
-      <button id="btnLogin" class="primary">Anmelden</button>
-      <button id="btnRegister" class="ghost">Registrieren</button>
+      <button id="btnLogin" class="primary">Anmelden<span class="help" data-tip="Mit Account-Name + Passwort anmelden.">?</span></button>
+      <button id="btnRegister" class="ghost">Registrieren<span class="help" data-tip="Neuen Account anlegen. Mit Team-Code (optional) direkt dem Team beitreten.">?</span></button>
     </div>
     <div id="loginMsg" class="msg"></div>
   </div>
@@ -59,8 +59,8 @@
     <h1>AURA 2.0 · Content Creation Factory</h1>
     <p class="sub">Zuerst <b>Suite oder Use Case</b> wählen — alle Pipes &amp; Tokens werden vorab gesetzt und geprüft, damit nichts fehlschlägt oder abbricht.</p>
     <div class="row">
-      <button id="btnOpenStudio" class="primary big">🎬 Video Studio öffnen</button>
-      <button id="btnPreflightAll" class="ghost big">✅ Alle Pipes prüfen (Preflight)</button>
+      <button id="btnOpenStudio" class="primary big">🎬 Video Studio öffnen<span class="help" data-tip="Öffnet das Video Studio mit allen Werkzeugen: Szenen, Generierung, Schnitt, Export.">?</span></button>
+      <button id="btnPreflightAll" class="ghost big">✅ Alle Pipes prüfen (Preflight)<span class="help" data-tip="Prüft VORAB alle Bindings und Endpoints — du siehst sofort, was erreichbar ist und was fehlt.">?</span></button>
     </div>
     <div id="preflightInfo" class="mini"></div>
   </div>
@@ -83,16 +83,16 @@
     <div class="panel">
       <h3>🎨 Style<span class="help" data-tip="Grund-Look der Bilder: Farbwelt + Stimmung. „Ultra Realistisch" = echtes Filmbild, „Cyberpunk" = Neon-Future, „Noir" = schwarz-weiß dramatisch.">?</span></h3>
       <div id="styleChips" class="chips"></div>
-      <input id="styleCustom" placeholder="Style-Zusatz z. B. „35 mm Filmkorn, teal-orange"">
+      <input id="styleCustom" placeholder="Style-Zusatz z. B. „35 mm Filmkorn, teal-orange""><span class="help" data-tip="Freier Zusatz zum gewählten Style — wird an den Bild-Look gehängt.">?</span>
       <div class="field-row">
-        <label>Auflösung
+        <label>Auflösung<span class="help" data-tip="Auflösung von Bildern + Video. Höher = schärfer, aber langsamer gerendert.">?</span>
           <select id="resSel">
             <option value="854x480">854×480</option>
             <option value="1280x720" selected>1280×720</option>
             <option value="1920x1080">1920×1080</option>
           </select>
         </label>
-        <label>FPS
+        <label>FPS<span class="help" data-tip="Bilder pro Sekunde. 24 = Kino-Look, 30/60 = flüssiger (60 gut für Sport/Action).">?</span>
           <select id="fpsSel">
             <option value="24" selected>24</option>
             <option value="25">25</option>
@@ -105,14 +105,14 @@
 
     <div class="panel">
       <h3>🎥 Kamera-Führung <small>(global, pro Szene überschreibbar)</small></h3>
-      <label>Kamera-Preset
+      <label>Kamera-Preset<span class="help" data-tip="Fertige Kamera-Führung als Komplettpaket (Bewegung + Winkel + Objektiv + Licht).">?</span>
         <select id="camPresetSel"><option value="">— einzelne Werte —</option></select>
       </label>
       <div id="camPresetInfo" class="mini" style="margin:-4px 0 8px"></div>
-      <label>Bewegung <select id="camMovement"></select></label>
-      <label>Winkel <select id="camAngle"></select></label>
-      <label>Objektiv <select id="camLens"></select></label>
-      <label>Licht <select id="camLight"></select></label>
+      <label>Bewegung<span class="help" data-tip="Kamera-Bewegung: dolly (fahren), orbit (umkreisen), handheld (roh), statisch …">?</span> <select id="camMovement"></select></label>
+      <label>Winkel<span class="help" data-tip="Blickwinkel: eye-level (normal), low (aufwärts = mächtig), high (abwärts), dutch (schräg).">?</span> <select id="camAngle"></select></label>
+      <label>Objektiv<span class="help" data-tip="Objektiv: 24mm = weit, 35mm = natürlich, 85mm = Portrait, 200mm = Tele-Nahbereich.">?</span> <select id="camLens"></select></label>
+      <label>Licht<span class="help" data-tip="Lichtstimmung: golden-hour, neon, studio, mondlicht …">?</span> <select id="camLight"></select></label>
     </div>
 
     <div class="panel">
@@ -122,15 +122,15 @@
         <button data-mode="musik" class="chip">Musikvideo</button>
       </div>
       <textarea id="lipsyncText" rows="4" placeholder="Text bereitstellen — News-Skript oder Songtext. Wird auf die Szenen gelegt (Lippen-Sync)."></textarea>
-      <button id="btnDistribute" class="ghost">Text auf Szenen verteilen</button>
+      <button id="btnDistribute" class="ghost">Text auf Szenen verteilen<span class="help" data-tip="Teilt den Sprechtext automatisch auf die Szenen auf — jede Szene bekommt ihre Passage.">?</span></button>
       <div id="audioBox" class="dropzone small">
         <span>🎵 Audio-Datei hochladen (wird analysiert)</span>
         <input type="file" id="audioInput" accept="audio/*" hidden>
       </div>
       <div id="audioInfo" class="mini"></div>
       <div class="field-row">
-        <label>BPM <input id="bpmInput" type="number" min="40" max="240" value="120"></label>
-        <button id="btnAnalyze" class="ghost">Audio analysieren</button>
+        <label>BPM<span class="help" data-tip="BPM = Tempo der Musik (z. B. 140 für Trap). Damit wird auf den Beat geschnitten.">?</span> <input id="bpmInput" type="number" min="40" max="240" value="120"></label>
+        <button id="btnAnalyze" class="ghost">Audio analysieren<span class="help" data-tip="Analysiert die Audio-Datei: erkennt Dauer + BPM (Tempo) für den Beat-Schnitt.">?</span></button>
       </div>
     </div>
 
@@ -145,7 +145,7 @@
         <label>Fade-In (s)<span class="help" data-tip="Einblende: Der Film startet aus Schwarz und blendet weich auf. Wert = Dauer in Sekunden.">?</span> <input id="fadeIn" type="number" min="0" max="10" step="0.1" value="1.2"></label>
         <label>Fade-Out (s)<span class="help" data-tip="Ausblende: Der Film endet weich statt hart — Wert = Dauer in Sekunden (empfohlen 2–3 s).">?</span> <input id="fadeOut" type="number" min="0" max="15" step="0.1" value="2.5"></label>
       </div>
-      <label>Fade-Farbe
+      <label>Fade-Farbe<span class="help" data-tip="Farbe des Ein-/Ausblendens — meist Schwarz.">?</span>
         <select id="fadeColor">
           <option value="#000000">Schwarz</option>
           <option value="#ffffff">Weiß</option>
@@ -164,7 +164,7 @@
     </div>
 
     <div class="panel">
-      <h3>🧭 REST-API</h3>
+      <h3>🧭 REST-API<span class="help" data-tip="Alle Funktionen sind offene API-Routen — für eigene Tools, n8n oder Skripte.">?</span></h3>
       <div class="api-list">
         <code>POST /api/factory/projects/:id/generate-pics</code>
         <code>POST /api/factory/projects/:id/generate-video</code>
@@ -179,7 +179,7 @@
   <main>
 
     <div class="panel">
-      <h3>1 · Projekt, Kulisse & Drehbuch</h3>
+      <h3>1 · Projekt, Kulisse & Drehbuch<span class="help" data-tip="Name, Format, Vorlagen, Google-Import, Drehbuch und Uploads: Kulisse + bis 20 Referenzen.">?</span></h3>
       <div class="field-row" style="margin-bottom:8px">
         <label>Output-Format<span class="help" data-tip="Zielformat: YouTube = quer 16:9 · TikTok/Reels = hochkant 9:16. Setzt automatisch Auflösung + Player-Ansicht.">?</span>
           <select id="formatSel"></select>
@@ -190,20 +190,20 @@
         <label>Vorlage (easy setup)<span class="help" data-tip="Gespeichertes Setup (Vibe, Style, Kamera, Szenen-Gerüst). „Anwenden" = komplettes Setup in 1 Klick.">?</span>
           <select id="tplSelect"><option value="">— keine —</option></select>
         </label>
-        <button id="btnTplApply" class="ghost">Vorlage anwenden</button>
-        <button id="btnTplSave" class="ghost">💾 Als Vorlage sichern</button>
+        <button id="btnTplApply" class="ghost">Vorlage anwenden<span class="help" data-tip="Übernimmt die gewählte Vorlage: Vibe, Style, Kamera und Szenen-Gerüst in 1 Klick.">?</span></button>
+        <button id="btnTplSave" class="ghost">💾 Als Vorlage sichern<span class="help" data-tip="Speichert das aktuelle Setup als Vorlage — in jedem Projekt wieder verwendbar.">?</span></button>
       </div>
       <div class="row">
-        <button id="btnGoogleImport" class="ghost">📥 Aus Google Drive / Galerie importieren</button>
+        <button id="btnGoogleImport" class="ghost">📥 Aus Google Drive / Galerie importieren<span class="help" data-tip="Holt Material und Vorlagen aus Google Drive/Galerie über deine Bridge (auf der Startseite binden).">?</span></button>
         <span class="mini">Vorlagen-Material — Bridge-Endpoint auf der Startseite binden</span>
       </div>
       <div class="row">
-        <button id="btnShare" class="ghost">👥 Mit Team teilen</button>
+        <button id="btnShare" class="ghost">👥 Mit Team teilen<span class="help" data-tip="Macht dieses Projekt für dein Team sichtbar (Dashboard → Team — geteilte Projekte).">?</span></button>
         <span id="shareState" class="mini"></span>
       </div>
       <textarea id="drehbuch" rows="3" placeholder="Drehbuch — was wann wo aussieht und passiert, wie die Szenen aussehen sollen…"></textarea>
       <div class="row">
-        <button id="btnDrehbuchUpload" class="ghost">＋ Drehbuch vom Gerät laden (.txt/.md)</button>
+        <button id="btnDrehbuchUpload" class="ghost">＋ Drehbuch vom Gerät laden (.txt/.md)<span class="help" data-tip="Lädt eine .txt/.md-Datei vom Gerät (Handy/SD/Laptop) direkt ins Drehbuch-Feld.">?</span></button>
         <input type="file" id="drehbuchInput" accept=".txt,.md,text/plain" hidden>
         <span class="mini">Datei vom Handy/SD/Laptop — wird direkt ins Feld geladen</span>
       </div>
@@ -221,19 +221,19 @@
         <b>📎 Referenzen</b> — Fotos, Videos, Audio, Skripte als Vorlage<span class="help" data-tip="Bis 20 Dateien als Vorlagen-Material: Bilder, Videos, Audio, Drehbücher. Auch 20 auf einmal per Mehrfachauswahl — macht die Generierung deutlich besser.">?</span> · <span id="refsCount">0/20</span>
       </div>
       <div id="refsGrid" class="refs-grid"></div>
-      <button id="btnRefUpload" class="ghost">＋ Referenzen vom Gerät — bis 20 auf einmal</button>
+      <button id="btnRefUpload" class="ghost">＋ Referenzen vom Gerät — bis 20 auf einmal<span class="help" data-tip="Bis 20 Vorlage-Dateien auf einmal (Bilder, Videos, Audio, Skripte) — macht die Bilder deutlich besser.">?</span></button>
       <input type="file" id="refInput" multiple hidden>
       <input type="file" id="sceneFileInput" accept="image/*,video/*,audio/*,.txt,.pdf,.md" hidden>
     </div>
 
     <div class="panel">
-      <h3>1b · 🎭 Vibe &amp; Cast <small>(Genre für die Generierung · agierende Personen mit Gesichts-Lock)</small></h3>
+      <h3>1b · 🎭 Vibe &amp; Cast <small>(Genre für die Generierung · agierende Personen mit Gesichts-Lock)</small><span class="help" data-tip="Genre-Vorlage (Vibe) für Schnitt + Bildsprache. Cast = Personen mit Face-Lock (gleiches Gesicht in jedem Frame).">?</span></h3>
       <div id="vibeChips"></div>
       <div id="vibeInfo" class="mini"></div>
       <div class="row">
-        <button id="btnAddCast" class="primary">+ Artist (Cast)</button>
-        <button id="btnAddPersona" class="ghost">+ Persona (Bibliothek)</button>
-        <button id="btnBpmSync" class="ghost">🥁 Schnitte an BPM koppeln</button>
+        <button id="btnAddCast" class="primary">+ Artist (Cast)<span class="help" data-tip="Legt eine Person an: Name, Gesichts-Beschreibung (Face-Lock), Outfit, Stimme.">?</span></button>
+        <button id="btnAddPersona" class="ghost">+ Persona (Bibliothek)<span class="help" data-tip="Übernimmt eine dauerhafte Persona aus der Bibliothek — gleiches Aussehen + Stimme über alle Projekte.">?</span></button>
+        <button id="btnBpmSync" class="ghost">🥁 Schnitte an BPM koppeln<span class="help" data-tip="Passt die Szenen-Längen automatisch an die Beats der Musik an.">?</span></button>
       </div>
       <div class="refs-head"><b>Agierende Personen</b> — z. B. Artist 1, Artist 2, Artist 3 · Gesichter werden <b>strikt beibehalten</b> (Face-Lock)</div>
       <div id="castList"></div>
@@ -244,31 +244,31 @@
     </div>
 
     <div class="panel">
-      <h3>2a · 📝 Szenen aus reiner Textdatei <small>(Text → Bilder → Video)</small></h3>
+      <h3>2a · 📝 Szenen aus reiner Textdatei <small>(Text → Bilder → Video)</small><span class="help" data-tip="Aus einer reinen Textdatei werden automatisch Szenen — inkl. erkannter Kamera-/Schnitt-Angaben.">?</span></h3>
       <p class="hint">Reine <b>.txt</b> hochladen oder Text einfügen — jede Beschreibung wird zur Szene (1–15 s).
         Danach <b>GENERATE PICS</b> (Text→Bild) und <b>GENERATE LONG VIDEO</b> (Bild→Video).</p>
       <textarea id="textImport" rows="4" placeholder="Oder Text hier einfügen…&#10;&#10;Strukturiert möglich (Absätze = Szenen):&#10;Was: Held läuft durch Neonstadt&#10;Wann: Nacht&#10;Wo: Downtown&#10;Look: cyberpunk, Regen&#10;Dauer: 8&#10;Kamera: dolly low 35mm neon&#10;Effekt: filmkorn&#10;Übergang: dissolve"></textarea>
       <div class="row">
-        <button id="btnTxtUpload" class="ghost">📄 .txt-Datei hochladen</button>
+        <button id="btnTxtUpload" class="ghost">📄 .txt-Datei hochladen<span class="help" data-tip="Lädt eine reine Textdatei (.txt) vom Gerät hoch — daraus werden die Szenen erzeugt.">?</span></button>
         <input type="file" id="txtInput" accept=".txt,text/plain" hidden>
         <label class="mini">Sek./Szene <input id="secPerScene" type="number" min="1" max="15" value="6" style="width:70px"></label>
-        <button id="btnTextToScenes" class="ghost">Szenen aus Text erzeugen</button>
-        <button id="btnTxtReplace" class="ghost">alle ersetzen</button>
-        <button id="btnAnalyzeScript" class="primary">⚙️ Drehbuch analysieren &amp; Auto-Setup</button>
+        <button id="btnTextToScenes" class="ghost">Szenen aus Text erzeugen<span class="help" data-tip="Erstellt Szenen aus dem Text: erkennt Kamera-Angaben, Übergänge, Effekte und Dauern.">?</span></button>
+        <button id="btnTxtReplace" class="ghost">alle ersetzen<span class="help" data-tip="Ersetzt alle bestehenden Szenen durch die neu erzeugten.">?</span></button>
+        <button id="btnAnalyzeScript" class="primary">⚙️ Drehbuch analysieren &amp; Auto-Setup<span class="help" data-tip="Liest das Drehbuch und setzt automatisch Szenen, Vibe, Kamera und Schnitt (Auto-Setup).">?</span></button>
       </div>
       <div id="analyzeInfo" class="mini"></div>
     </div>
 
     <div class="panel">
-      <h3>2b · Szenen — Clips von <b>1–15 s</b> <span id="totalInfo" class="mini"></span></h3>
+      <h3>2b · Szenen — Clips von <b>1–15 s</b> <span id="totalInfo" class="mini"></span><span class="help" data-tip="Jede Szene = 1–15 s Clip mit 2–3 Fotos. Szenen-Zahl unbegrenzt. Alles pro Szene einzeln steuerbar.">?</span></h3>
       <p class="hint">Klick auf <b>+ Szene</b> → das nächste Feld erscheint. <b>Keine Grenze</b> — auch 100 × 15 s, wenn Drehbuch und Settings stimmen.
         Pro Szene <b>2 Fotos</b>, ab <b>15 s automatisch 3 Fotos</b> für bessere Verarbeitung in die Videoszene.</p>
       <div class="row">
-        <button id="btnAddScene" class="primary big">+ Szene</button>
-        <button id="btnAdd10" class="ghost">+10 Szenen</button>
+        <button id="btnAddScene" class="primary big">+ Szene<span class="help" data-tip="Fügt eine einzelne Szene hinzu (Dauer 1–15 s, ab 15 s automatisch 3 Fotos).">?</span></button>
+        <button id="btnAdd10" class="ghost">+10 Szenen<span class="help" data-tip="Fügt 10 Szenen auf einmal hinzu — die Szenen-Zahl ist unbegrenzt.">?</span></button>
         <input id="addCount" type="number" min="1" max="500" value="30" style="width:80px" title="Anzahl">
-        <button id="btnAddN" class="ghost">× Szenen hinzufügen</button>
-        <button id="btnPlan3" class="ghost">3-Min-Plan (30 × 6 s)</button>
+        <button id="btnAddN" class="ghost">× Szenen hinzufügen<span class="help" data-tip="Fügt eine frei wählbare Anzahl Szenen hinzu (z. B. 30 für Long-Video).">?</span></button>
+        <button id="btnPlan3" class="ghost">3-Min-Plan (30 × 6 s)<span class="help" data-tip="Legt einen fertigen 3-Minuten-Plan an: 30 Szenen à 6 s.">?</span></button>
       </div>
       <div id="sceneList"></div>
     </div>
@@ -283,8 +283,8 @@
       </div>
       <div id="prodStatus" class="mini"></div>
       <div class="row">
-        <button id="btnDownloadZip" class="primary">⬇ Download-Paket (.zip)</button>
-        <button id="btnThumb" class="ghost">🖼 Thumbnail generieren</button>
+        <button id="btnDownloadZip" class="primary">⬇ Download-Paket (.zip)<span class="help" data-tip="Komplettes Paket zum Download: Bilder, MP4, Manifest, Storyboard, render.sh.">?</span></button>
+        <button id="btnThumb" class="ghost">🖼 Thumbnail generieren<span class="help" data-tip="Erstellt das Poster-Bild im gewählten Format (Titel + Style + Cast) — auch Vorschau-Kachel im Dashboard.">?</span></button>
         <a id="thumbLink" class="link" target="_blank" hidden>Thumbnail öffnen</a>
       </div>
       <div class="mini" style="margin:6px 0">Direkt posten — über deinen Account via Endpoint/Link (Seitenleiste) oder Plattform öffnen:</div>
@@ -297,27 +297,27 @@
         <button class="ghost" data-post="custom">🔗 Eigener Link (n8n)</button>
       </div>
       <div class="row">
-        <button id="btnSRT" class="ghost">📝 SRT-Untertitel</button>
-        <button id="btnMeta" class="ghost">🏷 Post-Metadaten (Titel/Hooks/Hashtags)</button>
-        <button id="btnShort" class="ghost">📱 Als Short ableiten</button>
+        <button id="btnSRT" class="ghost">📝 SRT-Untertitel<span class="help" data-tip="Erstellt die Untertitel-Datei (.srt) mit echten Zeiten — für YouTube/TikTok hochladen.">?</span></button>
+        <button id="btnMeta" class="ghost">🏷 Post-Metadaten (Titel/Hooks/Hashtags)<span class="help" data-tip="Erstellt Titel, Hooks, Caption + Hashtags für den Post — fertig zum Kopieren.">?</span></button>
+        <button id="btnShort" class="ghost">📱 Als Short ableiten<span class="help" data-tip="Kopiert die ersten Szenen in ein neues TikTok-9:16-Projekt (Shorts-Ableitung).">?</span></button>
       </div>
       <textarea id="metaBox" rows="10" readonly hidden placeholder="Post-Metadaten erscheinen hier…"></textarea>
       <div class="row">
-        <button id="btnVoiceQueue" class="ghost">🎙 Voice-Over-Queue (Text → Stimme)</button>
+        <button id="btnVoiceQueue" class="ghost">🎙 Voice-Over-Queue (Text → Stimme)<span class="help" data-tip="Schickt alle Sprechtexte an deinen TTS-Endpoint → echte Stimme. Ohne Endpoint: Queue als Datei.">?</span></button>
       </div>
       <div class="mini" style="margin:8px 0 4px"><b>A/B-Style-Test</b> — gleiche Szenen im zweiten Style vergleichen</div>
       <div class="row">
         <select id="styleBSel" style="width:180px"></select>
-        <button id="btnGenPicsB" class="ghost">🧪 Variante B generieren</button>
-        <button id="btnTakeB" class="ghost">Style B übernehmen</button>
+        <button id="btnGenPicsB" class="ghost">🧪 Variante B generieren<span class="help" data-tip="Erzeugt eine zweite Bild-Variante im anderen Style zum direkten Vergleichen (A/B-Test).">?</span></button>
+        <button id="btnTakeB" class="ghost">Style B übernehmen<span class="help" data-tip="Übernimmt Variante B als Hauptbilder für den Film.">?</span></button>
       </div>
       <div class="mini" style="margin:8px 0 4px"><b>Post-Planer</b> — vormerken und an deinen Endpoint senden</div>
       <div class="row">
         <select id="planPlatform" style="width:150px"></select>
         <input type="datetime-local" id="planAt" style="width:200px">
         <input id="planNote" placeholder="Notiz / Caption" style="flex:1">
-        <button id="btnPlanAdd" class="ghost">📅 vormerken</button>
-        <button id="btnPlanSend" class="ghost">Plan senden</button>
+        <button id="btnPlanAdd" class="ghost">📅 vormerken<span class="help" data-tip="Termin im Post-Planer vormerken (Plattform, Datum/Uhrzeit, Notiz).">?</span></button>
+        <button id="btnPlanSend" class="ghost">Plan senden<span class="help" data-tip="Sendet den Post-Plan an deinen Posting-Endpoint (z. B. n8n-Webhook).">?</span></button>
       </div>
       <div id="planList" class="mini"></div>
       <div id="playerBox" hidden>
@@ -334,8 +334,8 @@
         </div>
         <div id="timeline"><div id="tlProgress"></div></div>
         <div class="row">
-          <button id="btnPlay" class="primary">▶ Play</button>
-          <button id="btnRestart" class="ghost">⏮</button>
+          <button id="btnPlay" class="primary">▶ Play<span class="help" data-tip="Spielt die Vorschau ab: Bilder als Film mit Effekten, Untertiteln und Timeline.">?</span></button>
+          <button id="btnRestart" class="ghost">⏮<span class="help" data-tip="Spult die Vorschau an den Anfang zurück.">?</span></button>
           <span id="timeInfo" class="mini"></span>
           <span class="spacer"></span>
           <a id="storyboardLink" target="_blank" class="link">Storyboard öffnen</a>
@@ -348,9 +348,9 @@
       <div class="panel" style="margin-top:12px">
         <h3>🎞 Echtes MP4-Rendering<span class="help" data-tip="Rendert echte MP4-Dateien über den ffmpeg-Bind: Ken-Burns-Zoom pro Foto, Übergänge, Fade-In/Out, Audio-Mix und optional eingebrannte Untertitel. Den ffmpeg-Pfad unter ⚙️ → Bindings eintragen.">?</span></h3>
         <div class="row">
-          <button id="btnRenderMP4" class="primary">🎬 Als MP4 rendern (echt)</button>
-          <button id="btnRenderBurn" class="ghost">🎬 MP4 + Untertitel einbrennen</button>
-          <button id="btnBurnSubs" class="ghost">🔤 Untertitel nachträglich einbrennen</button>
+          <button id="btnRenderMP4" class="primary">🎬 Als MP4 rendern (echt)<span class="help" data-tip="Rendert die echte MP4-Datei: Ken-Burns-Zoom, Übergänge, Fade, Audio — mit Fortschritt.">?</span></button>
+          <button id="btnRenderBurn" class="ghost">🎬 MP4 + Untertitel einbrennen<span class="help" data-tip="Wie MP4 rendern — aber mit dauerhaft eingebrannten Untertiteln.">?</span></button>
+          <button id="btnBurnSubs" class="ghost">🔤 Untertitel nachträglich einbrennen<span class="help" data-tip="Brennt die Untertitel nachträglich in eine bereits gerenderte MP4.">?</span></button>
         </div>
         <div id="renderProgress" class="mini" style="margin-top:8px"></div>
         <div class="bar-wrap" id="renderBarWrap" style="display:none"><div id="renderBar"></div></div>
@@ -365,7 +365,7 @@
   <div class="modal">
     <div class="modal-head">
       <h3>⚙️ Einstellungen — Provider, Tokens &amp; Posting</h3>
-      <button id="btnCloseSettings" class="ghost">✕</button>
+      <button id="btnCloseSettings" class="ghost">✕<span class="help" data-tip="Schließt die Einstellungen.">?</span></button>
     </div>
 
     <div class="panel">
@@ -395,11 +395,11 @@
       <div id="teamInfo" class="mini">Kein Team — erstellen oder per Code beitreten.</div>
       <div class="field-row" id="teamSetup" style="margin-top:8px">
         <label>Team-Name <input id="teamName" placeholder="z.B. Crew Studio 47"></label>
-        <button id="btnTeamCreate" class="ghost">Team erstellen</button>
+        <button id="btnTeamCreate" class="ghost">Team erstellen<span class="help" data-tip="Erstellt ein Team und einen Einladungs-Code für Kollegen.">?</span></button>
       </div>
       <div class="field-row" id="teamJoinRow">
         <label>Team-Code <input id="teamInvite" placeholder="Code vom Team"></label>
-        <button id="btnTeamJoin" class="ghost">Beitreten</button>
+        <button id="btnTeamJoin" class="ghost">Beitreten<span class="help" data-tip="Mit dem Team-Code eines Teams verbinden.">?</span></button>
       </div>
       <div id="teamMembers"></div>
     </div>
@@ -411,7 +411,7 @@
       </label>
     </div>
 
-    <button id="btnSaveCfg" class="primary">Speichern</button>
+    <button id="btnSaveCfg" class="primary">Speichern<span class="help" data-tip="Speichert alle Einstellungen (Endpoints, Tokens, Posting) account-gebunden.">?</span></button>
     <div id="cfgInfo" class="mini"></div>
   </div>
 </div>

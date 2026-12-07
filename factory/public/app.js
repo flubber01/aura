@@ -296,10 +296,10 @@ function sceneCard(sc, i) {
     <button class="rm" data-remove="${sc.id}" title="Szene entfernen">✕</button>
   </div>
   <div class="scene-grid">
-    <label>Was passiert <input data-field="what" value="${attr(sc.what)}" placeholder="Handlung, Geschehen…"></label>
-    <label>Wann <input data-field="when" value="${attr(sc.when)}" placeholder="Tageszeit, Epoche, Timing…"></label>
-    <label>Wo <input data-field="where" value="${attr(sc.where)}" placeholder="Ort, Kulisse…"></label>
-    <label>Wie die Szene aussehen soll <input data-field="look" value="${attr(sc.look)}" placeholder="Bildsprache, Stimmung…"></label>
+    <label>Was passiert <span class="help" data-tip="Die Handlung der Szene — konkret beschrieben. Je genauer, desto besser die Bilder.">?</span><input data-field="what" value="${attr(sc.what)}" placeholder="Handlung, Geschehen…"></label>
+    <label>Wann <span class="help" data-tip="Tageszeit, Epoche oder Timing — z. B. „Nacht“, „80er“, „im Finale“.">?</span><input data-field="when" value="${attr(sc.when)}" placeholder="Tageszeit, Epoche, Timing…"></label>
+    <label>Wo <span class="help" data-tip="Ort oder Kulisse der Szene — z. B. „Bühne“, „Dachkante“, „Studio“.">?</span><input data-field="where" value="${attr(sc.where)}" placeholder="Ort, Kulisse…"></label>
+    <label>Wie die Szene aussehen soll <span class="help" data-tip="Bildsprache + Stimmung — z. B. „neon, hart, kontrastreich“. Wird direkt in den Bild-Prompt übernommen.">?</span><input data-field="look" value="${attr(sc.look)}" placeholder="Bildsprache, Stimmung…"></label>
   </div>
   <label style="margin-top:8px">Kamera-Preset (überschreibt Global)<span class="help" data-tip="Setzt Bewegung+Winkel+Objektiv+Licht für NUR diese Szene. „(Global)" = Einstellung aus der Seitenleiste gilt.">?</span>
     <select data-field="camPreset">
@@ -314,8 +314,8 @@ function sceneCard(sc, i) {
     <label>Licht<select data-field="cam.light">${opt(cams.light, ecam.light)}</select></label>
   </div>
   <div class="scene-cams" style="grid-template-columns:1fr 1fr">
-    <label>Übergang (in diese Szene)<select data-field="transition">${transOpt(sc.transition || 'crossfade')}</select></label>
-    <label>Effekt<select data-field="effect">${fxOpt(sc.effect || '')}</select></label>
+    <label>Übergang (in diese Szene)<span class="help" data-tip="Wie von der VORHERIGEN in DIESE Szene geschnitten wird — pro Szene einzeln einstellbar.">?</span><select data-field="transition">${transOpt(sc.transition || 'crossfade')}</select></label>
+    <label>Effekt<span class="help" data-tip="Bild-Look nur für diese Szene — z. B. Filmkorn, Glitch, Zeitlupe.">?</span><select data-field="effect">${fxOpt(sc.effect || '')}</select></label>
   </div>
   <div class="cast-row"><span class="mini">Cast:</span>${(state.project.cast || []).map((c) => `<button class="chip${(sc.cast || []).includes(c.id) ? ' active' : ''}" data-scenecast="${c.id}">${attr(c.name)}</button>`).join('') || '<span class="mini">— (Cast in 1b anlegen)</span>'}</div>
   <label style="margin-top:10px">Lipsync-Text für diese Szene<span class="help" data-tip="Sprechtext dieser Szene — Basis für Untertitel, Voice-Over und Lippen-Sync. Bei Musikvideo = Songtext-Passage.">?</span>

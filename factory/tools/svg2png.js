@@ -11,12 +11,13 @@ function loadResvg() {
   const candidates = [];
   if (process.env.AURA_RESVG_LIB) candidates.push(process.env.AURA_RESVG_LIB);
   candidates.push('/home/user/tools/pngtool/node_modules/@resvg/resvg-js');
+  candidates.push('/home/user/aura/.tools/pngtool/node_modules/@resvg/resvg-js');
   candidates.push(require('path').join(__dirname, '..', '..', 'pngtool', 'node_modules', '@resvg', 'resvg-js'));
   candidates.push('@resvg/resvg-js');
   for (const c of candidates) {
     try { return require(c).Resvg; } catch (e) { /* weiter */ }
   }
-  throw new Error('resvg nicht gefunden — @resvg/resvg-js installieren oder AURA_RESVG_LIB setzen.');
+  throw new Error('resvg nicht gefunden — factory/tools/setup-tools.sh ausführen oder AURA_RESVG_LIB setzen.');
 }
 
 const [inFile, outFile, w, h] = process.argv.slice(2);
