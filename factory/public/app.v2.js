@@ -23,7 +23,9 @@ async function api(path, opts = {}) {
     headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(opts.body);
   }
-  const r = await fetch(API + path, Object.assign({}, opts, { headers }));
+  let reqUrl = API + path;
+  if (state.token) reqUrl += (reqUrl.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(state.token);
+  const r = await fetch(reqUrl, Object.assign({}, opts, { headers }));
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
   return j;
@@ -77,16 +79,45 @@ async function doAuth(register) {
     if (btn) btn.disabled = false;
   }
 }
+async function doGuest() {
+  const u = 'gast-' + Math.random().toString(36).slice(2, 8);
+  const p = Math.random().toString(36).slice(2, 10) + 'A1';
+  const btn = $('#btnGuest');
+  if (btn) btn.disabled = true;
+  report('guest', 'Gast-Zugang wird erstellt');
+  try {
+    let r = null;
+    try {
+      r = await api('/register', { method: 'POST', body: { user: u, pass: p, invite: '' }, signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(12000) : undefined });
+    } catch (e1) {
+      report('guest', 'POST-Fehler: ' + (e1 && e1.message ? e1.message : e1) + ' -> GET-Fallback');
+      r = await api('/register?user=' + encodeURIComponent(u) + '&pass=' + encodeURIComponent(p), { method: 'GET' });
+    }
+    if (!r || !r.token) throw new Error('Kein Token erhalten');
+    state.token = r.token;
+    state.user = r.user;
+    localStorage.setItem('aura2_token', r.token);
+    report('guest', 'Gast ' + u + ' startet Studio');
+    await enterStudio();
+  } catch (e) {
+    report('guest', 'FEHLER: ' + (e && e.message ? e.message : e));
+    const m = $('#loginMsg');
+    if (m) { m.textContent = 'Gast-Start fehlgeschlagen: ' + (e && e.message ? e.message : e); m.className = 'msg err'; }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 async function enterStudio() {
   $('#loginView').hidden = true;
   $('#btnHome').hidden = false;
   $('#btnSettings').hidden = false;
   $('#btnLogout').hidden = false;
-  $('#userChip').textContent = '👤 ' + state.user;
-  await loadCfg();
-  await loadPersonas();
-  await loadTemplates();
-  await loadProjects();
+  $('#userChip').textContent = '\uD83D\uDC64 ' + state.user;
+  // Jeder Schritt einzeln abgesichert: das Studio kommt IMMER hoch, auch wenn eine Anfrage scheitert
+  const steps = [['cfg', loadCfg], ['personas', loadPersonas], ['templates', loadTemplates], ['projects', loadProjects]];
+  for (const st of steps) {
+    try { await st[1](); } catch (e) { report('enter', st[0] + ': ' + (e && e.message ? e.message : e)); }
+  }
   try {
     const me = await api('/me');
     state.me = me;
@@ -94,8 +125,8 @@ async function enterStudio() {
     if (ap) ap.checked = !!me.autopush;
     const sb = $('#setBatch');
     if (sb) sb.checked = batchOn();
-  } catch (e) { /* egal */ }
-  loadSources();
+  } catch (e) { report('enter', 'me: ' + (e && e.message ? e.message : e)); }
+  try { loadSources(); } catch (e) { report('enter', 'sources: ' + (e && e.message ? e.message : e)); }
   showHome();
 }
 function showHome() {
@@ -2031,14 +2062,9 @@ function bind() {
   $('#btnRegister').addEventListener('click', () => doAuth(true));
   $('#loginPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doAuth(false); });
   $('#btnLogout').addEventListener('click', logout);
-  // Login-Hilfen: Test-Zugang + Passwort zeigen
-  const fillTest = $('#btnFillTest');
-  if (fillTest) fillTest.addEventListener('click', () => {
-    $('#loginUser').value = 'studio-test';
-    $('#loginPass').value = 'test1234';
-    const m = $('#loginMsg');
-    if (m) { m.textContent = 'Test-Zugang eingetragen — „Anmelden" drücken.'; m.className = 'msg ok'; }
-  });
+  // Login-Hilfen: Gast-Start + Passwort zeigen
+  const guestBtn = $('#btnGuest');
+  if (guestBtn) guestBtn.addEventListener('click', () => { doGuest(); });
   const showPass = $('#btnShowPass');
   if (showPass) showPass.addEventListener('click', () => {
     const inp = $('#loginPass');

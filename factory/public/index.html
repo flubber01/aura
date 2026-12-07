@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0b0b0b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=20261207d">
+<link rel="stylesheet" href="style.css?v=20261207e">
 <style>
   /* Sicherheitsregel direkt im Dokument: hidden MUSS gewinnen (egal was der Cache liefert) */
   [hidden] { display: none !important; }
@@ -54,8 +54,8 @@
     <input id="loginPass" type="password" placeholder="Passwort" autocomplete="current-password">
     <input id="inviteCode" placeholder="Team-Code (optional — für gemeinsames Arbeiten)">
     <div class="row" style="margin:6px 0">
-      <button id="btnFillTest" class="ghost mini">🧪 Test-Zugang einsetzen<span class="help" data-tip="Füllt die Test-Zugangsdaten ein (studio-test / test1234) — praktisch zum Ausprobieren.">?</span></button>
       <button id="btnShowPass" class="ghost mini">👁 Passwort zeigen</button>
+      <button id="btnGuest" class="ghost mini">🚀 Ohne Anmeldung starten<span class="help" data-tip="Startet sofort mit einem frischen Gast-Zugang — ganz ohne Registrierung ausprobieren. Deine Projekte bleiben unter diesem Gast-Zugang gespeichert.">?</span></button>
     </div>
     <div class="row">
       <button id="btnLogin" class="primary">Anmelden<span class="help" data-tip="Mit Account-Name + Passwort anmelden.">?</span></button>
@@ -754,7 +754,7 @@
   </div>
 </div>
 
-<script src="app.v2.js?v=20261207d"></script>
+<script src="app.v2.js?v=20261207e"></script>
 <script>
   /* Modal-Absicherung inline (funktioniert auch bei gecachtem app.js) */
   document.addEventListener('click', function (e) {
@@ -791,46 +791,50 @@
 
     function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
     function msg(t, ok) { var m = document.getElementById('loginMsg'); if (m) { m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); } }
+    var done = function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); };
+    var finish = function (x) {
+      if (!x.ok || !x.j.token) throw new Error(x.j.error || 'HTTP-Fehler');
+      localStorage.setItem('aura2_token', x.j.token);
+      log('login', 'Erfolg (fallback) als ' + x.j.user);
+      msg('\u2705 Angemeldet \u2014 wird geladen \u2026', true);
+      setTimeout(function () { location.reload(); }, 350);
+    };
+    var fail = function (e) {
+      log('login', 'FEHLER (fallback): ' + (e && e.message ? e.message : e));
+      msg('\u26a0\ufe0f ' + (e && e.message ? e.message : e) + ' \u2014 bitte nochmal versuchen.');
+    };
+    function postOrGet(path, body, tag) {
+      log('click', tag);
+      fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(done).then(finish).catch(function (e1) {
+          log('login', 'POST-Fehler (fallback): ' + e1 + ' -> GET-Fallback');
+          var q = path + '?user=' + encodeURIComponent(body.user) + '&pass=' + encodeURIComponent(body.pass) + '&invite=' + encodeURIComponent(body.invite || '');
+          fetch(q).then(done).then(finish).catch(fail);
+        });
+    }
     function doLogin(register) {
       var user = (val('loginUser') || '').trim().toLowerCase();
       var pass = val('loginPass') || '';
       var invite = (val('inviteCode') || '').trim();
       if (!user || !pass) { msg('Bitte Account-Name UND Passwort eingeben.'); return; }
       msg('\uD83D\uDD10 ' + (register ? 'Account wird erstellt' : 'Pr\u00fcfe Zugang') + ' \u2026');
-      log('click', (register ? 'register' : 'login') + ' (fallback) fuer ' + user);
-      var path = '/api/factory/' + (register ? 'register' : 'login');
-      var done = function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); };
-      var finish = function (x) {
-        if (!x.ok || !x.j.token) throw new Error(x.j.error || 'HTTP-Fehler');
-        localStorage.setItem('aura2_token', x.j.token);
-        log('login', 'Erfolg (fallback) als ' + user);
-        msg('\u2705 Angemeldet \u2014 wird geladen \u2026', true);
-        setTimeout(function () { location.reload(); }, 350);
-      };
-      var fail = function (e) {
-        log('login', 'FEHLER (fallback): ' + (e && e.message ? e.message : e));
-        msg('\u26a0\ufe0f ' + (e && e.message ? e.message : e) + ' \u2014 bitte nochmal versuchen.');
-      };
-      fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user: user, pass: pass, invite: invite }) })
-        .then(done).then(finish).catch(function (e1) {
-          log('login', 'POST-Fehler (fallback): ' + e1 + ' -> GET-Fallback');
-          fetch(path + '?user=' + encodeURIComponent(user) + '&pass=' + encodeURIComponent(pass) + '&invite=' + encodeURIComponent(invite))
-            .then(done).then(finish).catch(fail);
-        });
+      postOrGet('/api/factory/' + (register ? 'register' : 'login'), { user: user, pass: pass, invite: invite }, (register ? 'register' : 'login') + ' (fallback) fuer ' + user);
+    }
+    function doGuest() {
+      var u = 'gast-' + Math.random().toString(36).slice(2, 8);
+      var p = Math.random().toString(36).slice(2, 10) + 'A1';
+      msg('Gast-Zugang wird erstellt \u2026');
+      postOrGet('/api/factory/register', { user: u, pass: p, invite: '' }, 'guest (fallback) ' + u);
     }
     function bindFallback() {
       if (window.__appBooted) { log('inline', 'app.js aktiv \u2014 kein Fallback noetig'); return; }
       if (window.__fallbackBound) return;
       window.__fallbackBound = true;
       log('inline', 'app.js NICHT aktiv \u2014 Notfall-Login wird gebunden');
-      var bl = document.getElementById('btnLogin'), br = document.getElementById('btnRegister'), ft = document.getElementById('btnFillTest');
+      var bl = document.getElementById('btnLogin'), br = document.getElementById('btnRegister'), gb = document.getElementById('btnGuest');
       if (bl) bl.addEventListener('click', function () { doLogin(false); });
       if (br) br.addEventListener('click', function () { doLogin(true); });
-      if (ft) ft.addEventListener('click', function () {
-        var u = document.getElementById('loginUser'), p = document.getElementById('loginPass');
-        if (u) u.value = 'studio-test'; if (p) p.value = 'test1234';
-        msg('Test-Zugang eingetragen \u2014 \u201eAnmelden\u201c dr\u00fccken.');
-      });
+      if (gb) gb.addEventListener('click', doGuest);
       Array.prototype.forEach.call(document.querySelectorAll('[data-oauth]'), function (b) {
         b.addEventListener('click', function () { location.href = '/api/factory/auth/oauth/start?provider=' + b.getAttribute('data-oauth'); });
       });
