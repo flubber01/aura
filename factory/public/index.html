@@ -67,7 +67,7 @@
   <aside id="sidebar">
 
     <div class="panel">
-      <h3>🎨 Style</h3>
+      <h3>🎨 Style<span class="help" data-tip="Grund-Look der Bilder: Farbwelt + Stimmung. „Ultra Realistisch" = echtes Filmbild, „Cyberpunk" = Neon-Future, „Noir" = schwarz-weiß dramatisch.">?</span></h3>
       <div id="styleChips" class="chips"></div>
       <input id="styleCustom" placeholder="Style-Zusatz z. B. „35 mm Filmkorn, teal-orange"">
       <div class="field-row">
@@ -102,7 +102,7 @@
     </div>
 
     <div class="panel">
-      <h3>👄 Lipsync & Audio</h3>
+      <h3>👄 Lipsync & Audio<span class="help" data-tip="Sprechtext pro Szene (News-Skript oder Songtext) + Audio-Analyse. Wird für Untertitel, Voice-Over und Lippen-Sync genutzt.">?</span></h3>
       <div class="chips" id="lipsyncMode">
         <button data-mode="news" class="chip active">News</button>
         <button data-mode="musik" class="chip">Musikvideo</button>
@@ -121,15 +121,15 @@
     </div>
 
     <div class="panel">
-      <h3>🎬 Schnitt — Übergänge, Effekte & Fade</h3>
-      <label>Standard-Übergang (neue Szenen)
+      <h3>🎬 Schnitt — Übergänge, Effekte & Fade<span class="help" data-tip="Übergang = wie in die Szene geschnitten wird (nahtlos/hart/fade). Effekt = Bild-Look pro Szene. Fade = Ein-/Ausblende des ganzen Films.">?</span></h3>
+      <label>Standard-Übergang (neue Szenen)<span class="help" data-tip="„Nahtlos (Crossfade)" = weiche Überblendung · „Harter Cut" = direkter Schnitt · „Fade → Schwarz" = Ausblenden und Weiter.">?</span>
         <select id="transDefault"></select>
       </label>
       <div class="mini" style="margin:8px 0 4px">Effekt-Look — gilt für den ganzen Film</div>
       <div class="chips" id="fxChips"></div>
       <div class="field-row">
-        <label>Fade-In (s) <input id="fadeIn" type="number" min="0" max="10" step="0.1" value="1.2"></label>
-        <label>Fade-Out (s) <input id="fadeOut" type="number" min="0" max="15" step="0.1" value="2.5"></label>
+        <label>Fade-In (s)<span class="help" data-tip="Einblende: Der Film startet aus Schwarz und blendet weich auf. Wert = Dauer in Sekunden.">?</span> <input id="fadeIn" type="number" min="0" max="10" step="0.1" value="1.2"></label>
+        <label>Fade-Out (s)<span class="help" data-tip="Ausblende: Der Film endet weich statt hart — Wert = Dauer in Sekunden (empfohlen 2–3 s).">?</span> <input id="fadeOut" type="number" min="0" max="15" step="0.1" value="2.5"></label>
       </div>
       <label>Fade-Farbe
         <select id="fadeColor">
@@ -137,7 +137,7 @@
           <option value="#ffffff">Weiß</option>
         </select>
       </label>
-      <label>B-roll pro Szene
+      <label>B-roll pro Szene<span class="help" data-tip="Zusätzliche Einschub-Shots (Cutaways) pro Szene — z.B. Detail-Aufnahmen. Bringt Rhythmus in lange Szenen.">?</span>
         <select id="brollSel">
           <option value="0">kein B-roll</option>
           <option value="1">1 B-roll-Shot</option>
@@ -145,7 +145,7 @@
         </select>
       </label>
       <label class="mini" style="display:flex;gap:8px;align-items:center;margin-top:8px">
-        <input type="checkbox" id="capBurn" style="width:auto"> Captions auf Frames brennen (Untertitel eingebrannt)
+        <input type="checkbox" id="capBurn" style="width:auto"> Captions auf Frames brennen<span class="help" data-tip="Untertitel werden DIREKT ins Bild geschrieben (wie eingebrannte Untertitel) — nicht nur als separate Datei.">?</span>
       </label>
     </div>
 
@@ -167,13 +167,13 @@
     <div class="panel">
       <h3>1 · Projekt, Kulisse & Drehbuch</h3>
       <div class="field-row" style="margin-bottom:8px">
-        <label>Output-Format
+        <label>Output-Format<span class="help" data-tip="Zielformat: YouTube = quer 16:9 · TikTok/Reels = hochkant 9:16. Setzt automatisch Auflösung + Player-Ansicht.">?</span>
           <select id="formatSel"></select>
         </label>
         <label style="align-self:end"><span id="formatInfo" class="mini"></span></label>
       </div>
       <div class="field-row" style="margin-bottom:8px">
-        <label>Vorlage (easy setup)
+        <label>Vorlage (easy setup)<span class="help" data-tip="Gespeichertes Setup (Vibe, Style, Kamera, Szenen-Gerüst). „Anwenden" = komplettes Setup in 1 Klick.">?</span>
           <select id="tplSelect"><option value="">— keine —</option></select>
         </label>
         <button id="btnTplApply" class="ghost">Vorlage anwenden</button>
@@ -184,6 +184,11 @@
         <span class="mini">Vorlagen-Material — Bridge-Endpoint auf der Startseite binden</span>
       </div>
       <textarea id="drehbuch" rows="3" placeholder="Drehbuch — was wann wo aussieht und passiert, wie die Szenen aussehen sollen…"></textarea>
+      <div class="row">
+        <button id="btnDrehbuchUpload" class="ghost">＋ Drehbuch vom Gerät laden (.txt/.md)</button>
+        <input type="file" id="drehbuchInput" accept=".txt,.md,text/plain" hidden>
+        <span class="mini">Datei vom Handy/SD/Laptop — wird direkt ins Feld geladen</span>
+      </div>
       <div class="upload-row">
         <div class="dropzone" id="kulisseDrop">
           <span>🖼️ <b>Kulisse</b> — Hintergrund hochladen</span>
@@ -195,11 +200,12 @@
         </div>
       </div>
       <div class="refs-head">
-        <b>📎 Referenzen</b> — Fotos, Audio, andere Files als Vorlage · <span id="refsCount">0/20</span>
+        <b>📎 Referenzen</b> — Fotos, Videos, Audio, Skripte als Vorlage<span class="help" data-tip="Bis 20 Dateien als Vorlagen-Material: Bilder, Videos, Audio, Drehbücher. Auch 20 auf einmal per Mehrfachauswahl — macht die Generierung deutlich besser.">?</span> · <span id="refsCount">0/20</span>
       </div>
       <div id="refsGrid" class="refs-grid"></div>
-      <button id="btnRefUpload" class="ghost">+ Referenzdatei(en) hochladen</button>
+      <button id="btnRefUpload" class="ghost">＋ Referenzen vom Gerät — bis 20 auf einmal</button>
       <input type="file" id="refInput" multiple hidden>
+      <input type="file" id="sceneFileInput" accept="image/*,video/*,audio/*,.txt,.pdf,.md" hidden>
     </div>
 
     <div class="panel">
@@ -250,10 +256,12 @@
     </div>
 
     <div class="panel">
-      <h3>3 · Produktion</h3>
+      <h3>3 · Produktion<span class="help" data-tip="Erst GENERATE PICS (Text → Bilder), Ergebnis ansehen, dann GENERATE LONG VIDEO (Bilder → Film). Die Analyse bewertet vorher den zu erwartenden Output.">?</span></h3>
+      <div id="analysisBox" class="analysis-box" hidden></div>
       <div class="row">
-        <button id="btnGenPics" class="action">📸 &nbsp;GENERATE PICS</button>
-        <button id="btnGenVideo" class="action alt">🎬 &nbsp;GENERATE LONG VIDEO</button>
+        <button id="btnGenPics" class="action">📸 &nbsp;GENERATE PICS<span class="help" data-tip="Schritt 1: Aus Text/Vorlagen werden 2–3 Fotos pro Szene entwickelt (Style, Kamera, Cast mit Face-Lock).">?</span></button>
+        <button id="btnGenVideo" class="action alt">🎬 &nbsp;GENERATE LONG VIDEO<span class="help" data-tip="Schritt 2: Alle 1–15-s-Clips werden nahtlos verkettet — mit Übergängen, Effekten und perfektem Fade-Out. Ohne Nachbessern.">?</span></button>
+        <button id="btnAnalyze" class="ghost">🔍 Content-Analyse<span class="help" data-tip="Bewertung 1–10 Sterne: wie gut der Output wird — plus Liste, was noch fehlt. Läuft auch automatisch vor der Generierung.">?</span></button>
       </div>
       <div id="prodStatus" class="mini"></div>
       <div class="row">
@@ -350,6 +358,13 @@
       <h3>📤 Posting &amp; Teilen</h3>
       <div id="postingEndpoints"></div>
       <div class="mini">Ohne Endpoint öffnet der Button die Plattform-Seite; mit Endpoint (z. B. n8n-Webhook) wird direkt gepostet.</div>
+    </div>
+
+    <div class="panel">
+      <h3>🎛️ Bedienung</h3>
+      <label class="mini" style="display:flex;gap:8px;align-items:center">
+        <input type="checkbox" id="setAnalysis" style="width:auto" checked> Content-Analyse vor Generierung anzeigen (1–10 Sterne + „was fehlt")
+      </label>
     </div>
 
     <button id="btnSaveCfg" class="primary">Speichern</button>

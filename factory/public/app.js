@@ -259,13 +259,16 @@ function sceneCard(sc, i) {
   const opt = (arr, v) => arr.map((x) => `<option value="${x}"${x === v ? ' selected' : ''}>${x}</option>`).join('');
   const pics = (sc.pics || []).map((p) => `<img src="${fileUrl('pics/' + p)}" data-pic="${p}" title="klicken zum Öffnen">`).join('');
   const picsB = (sc.picsB || []).map((p) => `<img class="bvar" src="${fileUrl('picsB/' + p)}" title="Variante B">`).join('');
+  const sfiles = (sc.files || []).map((f) => f.kind === 'image'
+    ? `<img src="${fileUrl(f.file)}" title="${attr(f.name)}">`
+    : `<a class="link" href="${fileUrl(f.file)}" target="_blank" title="${attr(f.name)}">📎 ${attr(f.name.slice(0, 16))}</a>`).join('');
   const empty = (sc.pics && sc.pics.length) ? '' : `<div class="no-pic">Foto ${pc}× — auf GENERATE PICS</div>`;
   return `
 <div class="scene-card" data-scene="${sc.id}">
   <div class="scene-head">
     <div class="scene-num">${i + 1}</div>
     <div class="dur-wrap">
-      <span class="mini">Dauer</span>
+      <span class="mini">Dauer<span class="help" data-tip="Clip-Länge in Sekunden (1–15). Ab 15 s werden automatisch 3 Fotos statt 2 erzeugt.">?</span></span>
       <input type="range" min="1" max="15" step="1" value="${sc.duration || 6}" data-field="duration" style="flex:1">
       <span class="badge gold"><b class="dur-out">${sc.duration || 6}</b> s</span>
     </div>
@@ -283,7 +286,7 @@ function sceneCard(sc, i) {
     <label>Wo <input data-field="where" value="${attr(sc.where)}" placeholder="Ort, Kulisse…"></label>
     <label>Wie die Szene aussehen soll <input data-field="look" value="${attr(sc.look)}" placeholder="Bildsprache, Stimmung…"></label>
   </div>
-  <label style="margin-top:8px">Kamera-Preset (überschreibt Global)
+  <label style="margin-top:8px">Kamera-Preset (überschreibt Global)<span class="help" data-tip="Setzt Bewegung+Winkel+Objektiv+Licht für NUR diese Szene. „(Global)" = Einstellung aus der Seitenleiste gilt.">?</span>
     <select data-field="camPreset">
       <option value="">(Global${state.project.cameraPreset ? ' — ' + attr(((state.cfg.camera_presets || []).find((p) => p.id === state.project.cameraPreset) || {}).label || '') : ''})</option>
       ${(state.cfg.camera_presets || []).map((p) => `<option value="${p.id}"${sc.cameraPreset === p.id ? ' selected' : ''}>${p.label}</option>`).join('')}
@@ -300,10 +303,10 @@ function sceneCard(sc, i) {
     <label>Effekt<select data-field="effect">${fxOpt(sc.effect || '')}</select></label>
   </div>
   <div class="cast-row"><span class="mini">Cast:</span>${(state.project.cast || []).map((c) => `<button class="chip${(sc.cast || []).includes(c.id) ? ' active' : ''}" data-scenecast="${c.id}">${attr(c.name)}</button>`).join('') || '<span class="mini">— (Cast in 1b anlegen)</span>'}</div>
-  <label style="margin-top:10px">Lipsync-Text für diese Szene
+  <label style="margin-top:10px">Lipsync-Text für diese Szene<span class="help" data-tip="Sprechtext dieser Szene — Basis für Untertitel, Voice-Over und Lippen-Sync. Bei Musikvideo = Songtext-Passage.">?</span>
     <input data-field="lipsync.text" value="${attr((sc.lipsync || {}).text)}" placeholder="Sprechertext dieser Szene (für News oder Musikvideo)…">
   </label>
-  <div class="scene-pics">${pics}${empty}</div>
+  <div class="scene-pics">${pics}${empty}${sfiles}<button class="ghost" data-scenelink="${sc.id}" title="Datei vom Gerät zu dieser Szene hängen">＋ Datei</button></div>
   ${picsB ? `<div class="mini" style="margin-top:6px">Variante B (Style-Test):</div><div class="scene-pics">${picsB}</div>` : ''}
 </div>`;
 }
@@ -456,6 +459,87 @@ function ensureCast(name) {
     cast.push(c);
   }
   return c;
+}
+
+// ---------------- Content-Analyse (1–10 Sterne + „was fehlt") ----------------
+function analyzeContent() {
+  const p = state.project;
+  const missing = [];
+  let score = 10;
+  const scenes = p.scenes || [];
+  const total = scenes.reduce((a, s) => a + (s.duration || 0), 0);
+  const fmt = (state.cfg.formats || []).find((f) => f.id === p.format) || {};
+  const vibe = (state.cfg.vibes || []).find((v) => v.id === p.vibe);
+  const deduct = (pts, msg) => { score -= pts; missing.push(msg); };
+
+  if (!scenes.length) deduct(5, 'Keine Szenen — Szenen anlegen oder Drehbuch importieren.');
+  if (scenes.length && total === 0) deduct(3, 'Szenen haben keine Dauer.');
+  const noWhat = scenes.filter((s) => !(s.what || '').trim()).length;
+  if (noWhat) deduct(Math.min(2, noWhat * 0.5), noWhat + '× „Was passiert" fehlt — je konkreter, desto besser die Bilder.');
+  const noLook = scenes.filter((s) => !(s.look || '').trim()).length;
+  if (noLook && scenes.length) deduct(Math.min(1, noLook * 0.25), '„Wie die Szene aussehen soll" in ' + noLook + ' Szene(n) ausfüllen.');
+  if (!p.vibe) deduct(1, 'Kein Vibe/Genre gewählt — setzt Kamera, Schnitt + Bildstimmung.');
+  if (!p.format) deduct(0.5, 'Output-Format wählen (YouTube/TikTok/Reels).');
+  const cast = p.cast || [];
+  if (cast.length && cast.some((c) => !(c.face || '').trim())) deduct(1, 'Cast: Gesichter beschreiben — sonst kein strikter Face-Lock.');
+  const withText = scenes.filter((s) => ((s.lipsync && s.lipsync.text) || '').trim()).length;
+  if (scenes.length && p.lipsync && (p.lipsync.mode === 'musik' || p.lipsync.mode === 'news') && withText / scenes.length < 0.5) {
+    deduct(1, 'Sprechtexte (Lipsync) fehlen — wichtig für Untertitel + Voice-Over.');
+  }
+  const up = p.uploads || {};
+  if (!(up.refs || []).length && !(up.kulisse || []).length) deduct(0.5, 'Keine Referenzen/Kulisse — Vorlagen-Material macht die Bilder besser.');
+  if (vibe && vibe.beat && !p.audio.bpm) deduct(0.5, 'BPM für Beat-Schnitt setzen („Audio analysieren").');
+  if (fmt.max && total > fmt.max + 0.5) deduct(1, 'Laufzeit ' + total + 's > ' + fmt.label + '-Max (' + fmt.max + 's) — kürzen oder „Als Short ableiten".');
+  if (!p.fade || (!p.fade.in && !p.fade.out)) deduct(0.5, 'Fade-Out aktivieren — Film endet sonst hart.');
+
+  score = Math.max(1, Math.min(10, Math.round(score)));
+  return { score, missing };
+}
+
+function renderAnalysis(mode) {
+  const { score, missing } = analyzeContent();
+  const el = $('#analysisBox');
+  el.hidden = false;
+  const stars = Array.from({ length: 10 }, (_, i) => `<span class="${i < score ? '' : 'off'}">★</span>`).join('');
+  el.innerHTML = `
+    <div class="row" style="margin:0">
+      <b>Content-Analyse</b>
+      <span class="stars">${stars}</span>
+      <b>${score}/10</b>
+      <span class="spacer"></span>
+      ${missing.length ? '' : '<span class="mini" style="color:var(--ok)">✔ Alles bereit — Top-Output wahrscheinlich.</span>'}
+    </div>
+    ${missing.length ? '<ul>' + missing.map((m) => '<li>⚠ ' + attr(m) + '</li>').join('') + '</ul>' : ''}
+    <div class="row" style="margin:6px 0 0">
+      ${mode === 'confirm' && score < 8 ? '<button class="primary" id="btnAnalyzeGo">▶ Trotzdem generieren</button><button class="ghost" id="btnAnalyzeCancel">Abbrechen</button>' : ''}
+      <label class="mini" style="display:flex;gap:6px;align-items:center">
+        <input type="checkbox" id="analyzeDontShow" style="width:auto" ${localStorage.getItem('aura2_noAnalysis') === '1' ? 'checked' : ''}> Nicht mehr anzeigen
+      </label>
+    </div>`;
+  const dn = $('#analyzeDontShow');
+  if (dn) dn.addEventListener('change', (e) => {
+    localStorage.setItem('aura2_noAnalysis', e.target.checked ? '1' : '0');
+    const setA = $('#setAnalysis');
+    if (setA) setA.checked = !e.target.checked;
+  });
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  return score;
+}
+
+function preGenCheck() {
+  return new Promise((resolve) => {
+    if (localStorage.getItem('aura2_noAnalysis') === '1') { resolve(true); return; }
+    const score = renderAnalysis('confirm');
+    if (score >= 8) { resolve(true); return; }
+    const go = $('#btnAnalyzeGo');
+    const cancel = $('#btnAnalyzeCancel');
+    if (go) go.addEventListener('click', () => { $('#analysisBox').hidden = true; resolve(true); });
+    if (cancel) cancel.addEventListener('click', () => {
+      $('#prodStatus').textContent = 'Generierung abgebrochen — die Analyse zeigt, was den Output noch besser macht.';
+      $('#prodStatus').style.color = 'var(--warn)';
+      resolve(false);
+    });
+  });
 }
 
 // ---------------- Format · Posting · Drehbuch-Analyse ----------------
@@ -1114,6 +1198,12 @@ function bindSceneEvents() {
     touch();
   });
   $('#sceneList').addEventListener('click', (e) => {
+    const sl = e.target.dataset.scenelink;
+    if (sl) {
+      state.sceneFileTarget = sl;
+      $('#sceneFileInput').click();
+      return;
+    }
     const castId = e.target.dataset.scenecast;
     if (castId) {
       const card = e.target.closest('.scene-card');
@@ -1205,6 +1295,7 @@ function bindUploads() {
 
 // ---------------- generate ----------------
 async function genPics() {
+  if (!(await preGenCheck())) return;
   const btn = $('#btnGenPics');
   btn.disabled = true;
   try { await preflightAll($('#prodStatus')); } catch (e) { /* Preflight darf nie blockieren */ }
@@ -1224,6 +1315,7 @@ async function genPics() {
   btn.disabled = false;
 }
 async function genVideo() {
+  if (!(await preGenCheck())) return;
   const btn = $('#btnGenVideo');
   btn.disabled = true;
   try { await preflightAll($('#prodStatus')); } catch (e) { /* Preflight darf nie blockieren */ }
@@ -1713,6 +1805,51 @@ function bind() {
   };
   $('#suiteGrid').addEventListener('click', bindClick);
   $('#gpuGrid').addEventListener('click', bindClick);
+  $('#btnAnalyze').addEventListener('click', () => renderAnalysis('view'));
+  $('#btnDrehbuchUpload').addEventListener('click', () => $('#drehbuchInput').click());
+  $('#drehbuchInput').addEventListener('change', () => {
+    const f = $('#drehbuchInput').files && $('#drehbuchInput').files[0];
+    $('#drehbuchInput').value = '';
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      $('#drehbuch').value = rd.result;
+      state.project.drehbuch = rd.result;
+      touch();
+      $('#prodStatus').textContent = 'Drehbuch geladen ✓ (' + f.name + ')';
+      $('#prodStatus').style.color = 'var(--ok)';
+    };
+    rd.readAsText(f);
+  });
+  $('#sceneFileInput').addEventListener('change', async () => {
+    const f = $('#sceneFileInput').files && $('#sceneFileInput').files[0];
+    const sid = state.sceneFileTarget;
+    $('#sceneFileInput').value = '';
+    if (!f || !sid) return;
+    try {
+      await api(`/projects/${state.project.id}/upload?kind=scene`, { method: 'POST', body: f, headers: { 'X-File-Name': encodeURIComponent(f.name) } });
+      state.project = await api('/projects/' + state.project.id);
+      const up = state.project.uploads.scene || [];
+      const entry = up[up.length - 1];
+      const sc = (state.project.scenes || []).find((x) => x.id === sid);
+      if (sc && entry) sc.files = (sc.files || []).concat([entry]);
+      touch(true);
+      renderScenes();
+      $('#prodStatus').textContent = 'Datei an Szene gehängt ✓ (' + f.name + ')';
+      $('#prodStatus').style.color = 'var(--ok)';
+    } catch (e) {
+      $('#prodStatus').textContent = e.message;
+      $('#prodStatus').style.color = 'var(--err)';
+    }
+  });
+  const setA = $('#setAnalysis');
+  if (setA) {
+    setA.checked = localStorage.getItem('aura2_noAnalysis') !== '1';
+    setA.addEventListener('change', (e) => {
+      localStorage.setItem('aura2_noAnalysis', e.target.checked ? '0' : '1');
+    });
+  }
+
   $('#btnSRT').addEventListener('click', genSRT);
   $('#btnMeta').addEventListener('click', genMeta);
   $('#btnShort').addEventListener('click', shortDeriv);

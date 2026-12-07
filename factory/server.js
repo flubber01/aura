@@ -132,7 +132,7 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/upload$/, async (req, res, m
   const name = String(req.headers['x-file-name'] || ('upload_' + Date.now())).replace(/[^\w.\- ]/g, '_').slice(0, 120);
   const buf = await readBody(req, 220 * 1024 * 1024);
   const dir = store.projFileDir(auth.user, m[1]);
-  const sub = kind === 'kulisse' ? 'kulisse' : (kind === 'audio' ? 'audio' : (kind === 'face' ? 'face' : 'refs'));
+  const sub = kind === 'kulisse' ? 'kulisse' : (kind === 'audio' ? 'audio' : (kind === 'face' ? 'face' : (kind === 'scene' ? 'scene' : 'refs')));
   const subDir = path.join(dir, sub);
   fs.mkdirSync(subDir, { recursive: true });
   const fname = Date.now().toString(36) + '_' + name;
@@ -143,6 +143,7 @@ route('POST', /^\/api\/factory\/projects\/([\w-]+)\/upload$/, async (req, res, m
   if (kind === 'kulisse') proj.uploads.kulisse = [entry];
   else if (kind === 'audio') { proj.uploads.audio = [entry]; proj.audio.file = entry.file; }
   else if (kind === 'face') { proj.uploads.face = proj.uploads.face || []; proj.uploads.face.push(entry); }
+  else if (kind === 'scene') { proj.uploads.scene = proj.uploads.scene || []; proj.uploads.scene.push(entry); }
   else {
     const max = CFG.refs_max || 20;
     if (proj.uploads.refs.length >= max) throw new Error('Max. ' + max + ' Referenzdateien');

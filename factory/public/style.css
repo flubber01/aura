@@ -61,13 +61,13 @@ select:focus, input:focus, textarea:focus { border-color: var(--acc1); box-shado
 textarea { resize: vertical; }
 
 button {
-  border: 1px solid var(--line); border-radius: 10px;
-  background: var(--panel2); color: var(--text);
-  padding: 9px 16px; font-size: 13.5px; cursor: pointer;
+  border: 1px solid rgba(212, 175, 55, .55); border-radius: 10px;
+  background: linear-gradient(180deg, #26200f, #1a1509); color: var(--acc2);
+  padding: 9px 16px; font-size: 13.5px; cursor: pointer; font-weight: 600;
   transition: transform .06s, box-shadow .15s, border-color .15s;
   font-family: inherit;
 }
-button:hover { border-color: var(--acc1); }
+button:hover { border-color: var(--acc1); box-shadow: 0 0 0 2px rgba(212, 175, 55, .25), 0 6px 18px rgba(212, 175, 55, .2); }
 button:active { transform: translateY(1px); }
 button.primary {
   background: linear-gradient(135deg, #d4af37, #b8860b);
@@ -223,6 +223,32 @@ main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
   padding: 6px 9px; font-size: 11px; color: var(--acc2); overflow-x: auto; white-space: nowrap;
 }
+
+/* ❓-Tooltips an allen Funktionen */
+.help {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 50%; margin-left: 6px;
+  background: rgba(212, 175, 55, .18); border: 1px solid rgba(212, 175, 55, .55);
+  color: var(--acc2); font-size: 10px; font-weight: 700; cursor: help;
+  position: relative; vertical-align: middle; flex: none;
+}
+.help:hover::after {
+  content: attr(data-tip); position: absolute; bottom: 135%; left: 50%; transform: translateX(-50%);
+  width: 240px; padding: 9px 11px; border-radius: 9px;
+  font-size: 11.5px; font-weight: 400; line-height: 1.45;
+  background: #241d0d; border: 1px solid var(--acc1); color: var(--text);
+  z-index: 60; box-shadow: 0 12px 34px rgba(0, 0, 0, .55); text-align: left;
+}
+
+/* Content-Analyse */
+.analysis-box {
+  background: var(--panel2); border: 1px solid rgba(212, 175, 55, .5);
+  border-radius: 12px; padding: 12px 14px; margin: 10px 0;
+}
+.stars { font-size: 20px; letter-spacing: 2px; color: var(--acc2); }
+.stars .off { opacity: .22; }
+.analysis-box ul { margin: 8px 0 4px; padding-left: 18px; }
+.analysis-box li { font-size: 12.5px; color: var(--dim); margin: 3px 0; }
 
 /* Settings-Modal (⚙️) */
 .modal-backdrop {
